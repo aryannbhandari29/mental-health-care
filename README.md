@@ -140,7 +140,7 @@ Copy-Item .env.example .env
 *(Optional)* Add your own Gemini API key to `backend/.env` to enable live AI chat (leaving it blank keeps the app running honestly with `/api/chat/status` reporting `configured: false`):
 ```env
 GEMINI_API_KEY=your_own_gemini_api_key
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 ### 2. Download Dataset & Generate the Random Forest Model *(Required for `/api/predict` & ML tests)*

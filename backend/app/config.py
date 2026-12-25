@@ -58,7 +58,7 @@ class Config:
         str(BASE_DIR / "ml_models" / "model_metadata.json"),
     )
     GEMINI_API_KEY: str | None = os.getenv("GEMINI_API_KEY") or None
-    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     GEMINI_TIMEOUT_SECONDS: float = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "25"))
     CHAT_MAX_MESSAGE_LENGTH: int = 2000
     CHAT_MAX_HISTORY_MESSAGES: int = 20

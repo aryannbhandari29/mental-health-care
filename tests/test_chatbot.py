@@ -37,7 +37,7 @@ class ChatbotApiTestCase(unittest.TestCase):
         class LocalTestConfig(TestingConfig):
             DATABASE_PATH = str(self.db_path)
             GEMINI_API_KEY = "test-fake-key-never-real"
-            GEMINI_MODEL = "gemini-2.5-flash"
+            GEMINI_MODEL = "gemini-3.5-flash-lite"
 
         self.app = create_app(LocalTestConfig)
         self.client = self.app.test_client()
@@ -48,7 +48,7 @@ class ChatbotApiTestCase(unittest.TestCase):
     def _attach_mock_service(self, client_factory, *, api_key="test-fake-key-never-real"):
         service = ChatbotService(
             api_key=api_key,
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             timeout_seconds=10.0,
             client_factory=client_factory,
         )
@@ -66,7 +66,7 @@ class ChatbotApiTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         body = resp.get_json()
         self.assertTrue(body["configured"])
-        self.assertEqual(body["model"], "gemini-2.5-flash")
+        self.assertEqual(body["model"], "gemini-3.5-flash-lite")
         self.assertNotIn("test-fake-key-never-real", resp.get_data(as_text=True))
 
     def test_successful_conversation_and_context_forwarding(self) -> None:
@@ -97,7 +97,7 @@ class ChatbotApiTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         body = resp.get_json()
         self.assertIn("breathing exercise", body["reply"])
-        self.assertEqual(body["model"], "gemini-2.5-flash")
+        self.assertEqual(body["model"], "gemini-3.5-flash-lite")
         self.assertEqual(body["source"], "gemini")
         self.assertTrue(body["ai_generated"])
         self.assertFalse(body["safety_flagged"])
@@ -106,7 +106,7 @@ class ChatbotApiTestCase(unittest.TestCase):
         # Verify Gemini received full contextual conversation with system instruction
         self.assertEqual(captured["api_key"], "test-fake-key-never-real")
         call_kwargs = fake_client.models.generate_content.call_args.kwargs
-        self.assertEqual(call_kwargs["model"], "gemini-2.5-flash")
+        self.assertEqual(call_kwargs["model"], "gemini-3.5-flash-lite")
         contents = call_kwargs["contents"]
         self.assertEqual(len(contents), 3)
         self.assertEqual(contents[0].role, "user")

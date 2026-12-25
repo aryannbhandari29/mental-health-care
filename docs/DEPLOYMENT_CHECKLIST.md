@@ -22,7 +22,7 @@ Use this checklist before deploying **Mental Health Care** beyond local developm
 - [ ] Set exact `CORS_ORIGINS=https://your-frontend-domain.example` (never `*`)
 - [ ] Set `DATABASE_PATH` to a persistent, backed-up volume outside ephemeral container disks
 - [ ] Set `GEMINI_API_KEY` via a secrets manager or platform environment variables (never commit to Git or place in `frontend/`)
-- [ ] Set `GEMINI_MODEL` (default: `gemini-2.5-flash`) and `GEMINI_TIMEOUT_SECONDS` (default: `25`)
+- [ ] Set `GEMINI_MODEL` (default: `gemini-3.5-flash-lite`) and `GEMINI_TIMEOUT_SECONDS` (default: `25`)
 - [ ] Set `RATE_LIMIT_ENABLED=true` and tune `CHAT_RATE_LIMIT_*` / `PREDICT_RATE_LIMIT_*`
 - [ ] Run Flask behind a production WSGI server (e.g., `gunicorn` on Linux or `waitress` on Windows) — never Flask's dev server (`run.py`)
 - [ ] Configure `ProxyFix` if running behind a reverse proxy so rate limiting sees real client IPs

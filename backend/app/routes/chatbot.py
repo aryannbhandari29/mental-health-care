@@ -22,7 +22,7 @@ def _get_chatbot_service() -> ChatbotService:
     if service is None:
         service = ChatbotService(
             api_key=current_app.config.get("GEMINI_API_KEY"),
-            model=current_app.config.get("GEMINI_MODEL", "gemini-2.5-flash"),
+            model=current_app.config.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
             timeout_seconds=float(
                 current_app.config.get("GEMINI_TIMEOUT_SECONDS", 25.0)
             ),
