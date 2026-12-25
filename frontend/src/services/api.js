@@ -17,11 +17,22 @@ export class ApiError extends Error {
   }
 }
 
+let activeAuthToken = null;
+
+export function setAuthToken(token) {
+  activeAuthToken = token ? String(token).trim() : null;
+}
+
+export function getAuthToken() {
+  return activeAuthToken;
+}
+
 async function request(path, options = {}) {
   const url = `${API_BASE_URL}${path}`;
   const headers = {
     Accept: "application/json",
     ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+    ...(activeAuthToken ? { Authorization: `Bearer ${activeAuthToken}` } : {}),
     ...(options.headers || {}),
   };
 
@@ -239,4 +250,44 @@ export function deleteBreathingSessionById(id) {
   return request(`/api/breathing/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
+}
+
+// ---------------------------------------------------------------------------
+// AI Personalization Privacy, Data Deletion & Student Auth
+// ---------------------------------------------------------------------------
+export function fetchAiPrivacy() {
+  return request("/api/ai-privacy", { method: "GET" });
+}
+
+export function updateAiPrivacy(payload) {
+  return request("/api/ai-privacy", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteAllMyData() {
+  return request("/api/my-data", { method: "DELETE" });
+}
+
+export function registerStudent({ email, displayName, password }) {
+  return request("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ email, display_name: displayName, password }),
+  });
+}
+
+export function loginStudent({ email, password }) {
+  return request("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function logoutStudent() {
+  return request("/api/auth/logout", { method: "POST" });
+}
+
+export function fetchCurrentStudent() {
+  return request("/api/auth/me", { method: "GET" });
 }

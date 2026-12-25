@@ -1,4 +1,4 @@
-"""Parameterized SQLite queries for mood tracking, journaling, and breathing sessions."""
+"""Parameterized SQLite queries for mood, journal, and breathing (student-scoped)."""
 
 from __future__ import annotations
 
@@ -16,13 +16,14 @@ def insert_mood_entry(
     mood_score: int,
     emotions_json: str,
     note: str,
+    student_id: str = "local",
 ) -> int:
     cursor = conn.execute(
         """
-        INSERT INTO mood_entries (created_at, entry_date, mood_score, emotions, note)
-        VALUES (?, ?, ?, ?, ?);
+        INSERT INTO mood_entries (student_id, created_at, entry_date, mood_score, emotions, note)
+        VALUES (?, ?, ?, ?, ?, ?);
         """,
-        (created_at, entry_date, mood_score, emotions_json, note),
+        (student_id, created_at, entry_date, mood_score, emotions_json, note),
     )
     conn.commit()
     return int(cursor.lastrowid)
@@ -32,24 +33,27 @@ def fetch_mood_entries(
     conn: sqlite3.Connection,
     *,
     since_date: str | None = None,
+    student_id: str = "local",
 ) -> list[sqlite3.Row]:
     if since_date is not None:
         cursor = conn.execute(
             """
             SELECT id, created_at, entry_date, mood_score, emotions, note
             FROM mood_entries
-            WHERE entry_date >= ?
+            WHERE student_id = ? AND entry_date >= ?
             ORDER BY entry_date DESC, id DESC;
             """,
-            (since_date,),
+            (student_id, since_date),
         )
     else:
         cursor = conn.execute(
             """
             SELECT id, created_at, entry_date, mood_score, emotions, note
             FROM mood_entries
+            WHERE student_id = ?
             ORDER BY entry_date DESC, id DESC;
-            """
+            """,
+            (student_id,),
         )
     return list(cursor.fetchall())
 
@@ -57,14 +61,16 @@ def fetch_mood_entries(
 def fetch_mood_entry_by_id(
     conn: sqlite3.Connection,
     entry_id: int,
+    *,
+    student_id: str = "local",
 ) -> sqlite3.Row | None:
     cursor = conn.execute(
         """
         SELECT id, created_at, entry_date, mood_score, emotions, note
         FROM mood_entries
-        WHERE id = ?;
+        WHERE id = ? AND student_id = ?;
         """,
-        (entry_id,),
+        (entry_id, student_id),
     )
     return cursor.fetchone()
 
@@ -72,8 +78,13 @@ def fetch_mood_entry_by_id(
 def delete_mood_entry_by_id(
     conn: sqlite3.Connection,
     entry_id: int,
+    *,
+    student_id: str = "local",
 ) -> bool:
-    cursor = conn.execute("DELETE FROM mood_entries WHERE id = ?;", (entry_id,))
+    cursor = conn.execute(
+        "DELETE FROM mood_entries WHERE id = ? AND student_id = ?;",
+        (entry_id, student_id),
+    )
     conn.commit()
     return cursor.rowcount > 0
 
@@ -89,13 +100,16 @@ def insert_journal_entry(
     title: str,
     content: str,
     emotions_json: str,
+    student_id: str = "local",
 ) -> int:
     cursor = conn.execute(
         """
-        INSERT INTO journal_entries (created_at, updated_at, title, content, emotions)
-        VALUES (?, ?, ?, ?, ?);
+        INSERT INTO journal_entries (
+            student_id, created_at, updated_at, title, content, emotions
+        )
+        VALUES (?, ?, ?, ?, ?, ?);
         """,
-        (created_at, updated_at, title, content, emotions_json),
+        (student_id, created_at, updated_at, title, content, emotions_json),
     )
     conn.commit()
     return int(cursor.lastrowid)
@@ -107,9 +121,10 @@ def fetch_journal_entries(
     search: str | None = None,
     emotion: str | None = None,
     limit: int | None = None,
+    student_id: str = "local",
 ) -> list[sqlite3.Row]:
-    conditions: list[str] = []
-    params: list[object] = []
+    conditions: list[str] = ["student_id = ?"]
+    params: list[object] = [student_id]
 
     if search:
         like_term = f"%{search}%"
@@ -120,7 +135,7 @@ def fetch_journal_entries(
         conditions.append("emotions LIKE ?")
         params.append(f'%"{emotion}"%')
 
-    where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+    where_clause = f"WHERE {' AND '.join(conditions)}"
     limit_clause = "LIMIT ?" if limit is not None else ""
     if limit is not None:
         params.append(limit)
@@ -141,14 +156,16 @@ def fetch_journal_entries(
 def fetch_journal_entry_by_id(
     conn: sqlite3.Connection,
     entry_id: int,
+    *,
+    student_id: str = "local",
 ) -> sqlite3.Row | None:
     cursor = conn.execute(
         """
         SELECT id, created_at, updated_at, title, content, emotions
         FROM journal_entries
-        WHERE id = ?;
+        WHERE id = ? AND student_id = ?;
         """,
-        (entry_id,),
+        (entry_id, student_id),
     )
     return cursor.fetchone()
 
@@ -161,14 +178,15 @@ def update_journal_entry_by_id(
     title: str,
     content: str,
     emotions_json: str,
+    student_id: str = "local",
 ) -> bool:
     cursor = conn.execute(
         """
         UPDATE journal_entries
         SET updated_at = ?, title = ?, content = ?, emotions = ?
-        WHERE id = ?;
+        WHERE id = ? AND student_id = ?;
         """,
-        (updated_at, title, content, emotions_json, entry_id),
+        (updated_at, title, content, emotions_json, entry_id, student_id),
     )
     conn.commit()
     return cursor.rowcount > 0
@@ -177,8 +195,13 @@ def update_journal_entry_by_id(
 def delete_journal_entry_by_id(
     conn: sqlite3.Connection,
     entry_id: int,
+    *,
+    student_id: str = "local",
 ) -> bool:
-    cursor = conn.execute("DELETE FROM journal_entries WHERE id = ?;", (entry_id,))
+    cursor = conn.execute(
+        "DELETE FROM journal_entries WHERE id = ? AND student_id = ?;",
+        (entry_id, student_id),
+    )
     conn.commit()
     return cursor.rowcount > 0
 
@@ -193,18 +216,20 @@ def insert_breathing_session(
     exercise_type: str,
     duration_seconds: int,
     cycles_completed: int,
+    student_id: str = "local",
 ) -> int:
     cursor = conn.execute(
         """
         INSERT INTO breathing_sessions (
+            student_id,
             created_at,
             exercise_type,
             duration_seconds,
             cycles_completed
         )
-        VALUES (?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?);
         """,
-        (created_at, exercise_type, duration_seconds, cycles_completed),
+        (student_id, created_at, exercise_type, duration_seconds, cycles_completed),
     )
     conn.commit()
     return int(cursor.lastrowid)
@@ -214,24 +239,28 @@ def fetch_breathing_sessions(
     conn: sqlite3.Connection,
     *,
     limit: int | None = None,
+    student_id: str = "local",
 ) -> list[sqlite3.Row]:
     if limit is not None:
         cursor = conn.execute(
             """
             SELECT id, created_at, exercise_type, duration_seconds, cycles_completed
             FROM breathing_sessions
+            WHERE student_id = ?
             ORDER BY id DESC
             LIMIT ?;
             """,
-            (limit,),
+            (student_id, limit),
         )
     else:
         cursor = conn.execute(
             """
             SELECT id, created_at, exercise_type, duration_seconds, cycles_completed
             FROM breathing_sessions
+            WHERE student_id = ?
             ORDER BY id DESC;
-            """
+            """,
+            (student_id,),
         )
     return list(cursor.fetchall())
 
@@ -239,14 +268,16 @@ def fetch_breathing_sessions(
 def fetch_breathing_session_by_id(
     conn: sqlite3.Connection,
     session_id: int,
+    *,
+    student_id: str = "local",
 ) -> sqlite3.Row | None:
     cursor = conn.execute(
         """
         SELECT id, created_at, exercise_type, duration_seconds, cycles_completed
         FROM breathing_sessions
-        WHERE id = ?;
+        WHERE id = ? AND student_id = ?;
         """,
-        (session_id,),
+        (session_id, student_id),
     )
     return cursor.fetchone()
 
@@ -254,10 +285,12 @@ def fetch_breathing_session_by_id(
 def delete_breathing_session_by_id(
     conn: sqlite3.Connection,
     session_id: int,
+    *,
+    student_id: str = "local",
 ) -> bool:
     cursor = conn.execute(
-        "DELETE FROM breathing_sessions WHERE id = ?;",
-        (session_id,),
+        "DELETE FROM breathing_sessions WHERE id = ? AND student_id = ?;",
+        (session_id, student_id),
     )
     conn.commit()
     return cursor.rowcount > 0

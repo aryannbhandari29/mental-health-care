@@ -79,6 +79,7 @@ class ScreeningApiTestCase(unittest.TestCase):
             cols,
             [
                 "id",
+                "student_id",
                 "created_at",
                 "screening_type",
                 "answers",

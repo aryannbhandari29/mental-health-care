@@ -6,11 +6,9 @@ import {
   Briefcase,
   ClipboardCheck,
   HeartHandshake,
-  HeartPulse,
   History,
   LayoutDashboard,
   MessageCircleHeart,
-  Settings,
   Smile,
   Wind,
 } from "lucide-react";
@@ -29,8 +27,6 @@ const PRIMARY_TABS = [
 
 const SECONDARY_LINKS = [
   { to: "/assessment", label: "Workplace Survey", Icon: Briefcase },
-  { to: "/biometrics", label: "Biometrics", Icon: HeartPulse },
-  { to: "/settings", label: "Settings", Icon: Settings },
 ];
 
 export default function TopNav({ apiStatus }) {

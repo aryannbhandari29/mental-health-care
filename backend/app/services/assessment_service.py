@@ -15,6 +15,7 @@ from app.database.assessment_repository import (
     fetch_assessments,
     insert_assessment,
 )
+from app.services.student_auth_service import resolve_current_student_id
 
 ALLOWED_CREATE_FIELDS = frozenset(
     {
@@ -170,6 +171,7 @@ def save_assessment(payload: Any) -> dict[str, Any]:
     )
 
     created_at = datetime.now(timezone.utc).isoformat()
+    student_id = resolve_current_student_id()
     conn = get_db()
     new_id = insert_assessment(
         conn,
@@ -178,8 +180,9 @@ def save_assessment(payload: Any) -> dict[str, Any]:
         predicted_category=predicted_category,
         estimated_probabilities_json=estimated_probabilities_json,
         model_version=model_version,
+        student_id=student_id,
     )
-    row = fetch_assessment_by_id(conn, new_id)
+    row = fetch_assessment_by_id(conn, new_id, student_id=student_id)
     if row is None:
         raise AssessmentServiceError("Failed to retrieve newly saved assessment.")
 
@@ -197,8 +200,9 @@ def list_assessments(limit_param: str | None = None) -> list[dict[str, Any]]:
         if limit < 1 or limit > MAX_LIMIT:
             raise ValidationError(f"'limit' query parameter must be between 1 and {MAX_LIMIT}.")
 
+    student_id = resolve_current_student_id()
     conn = get_db()
-    rows = fetch_assessments(conn, limit=limit)
+    rows = fetch_assessments(conn, limit=limit, student_id=student_id)
     return [_serialize_row(row) for row in rows]
 
 
@@ -207,7 +211,8 @@ def delete_assessment(assessment_id: int) -> None:
     if assessment_id < 1:
         raise ValidationError("Assessment ID must be a positive integer.")
 
+    student_id = resolve_current_student_id()
     conn = get_db()
-    deleted = delete_assessment_by_id(conn, assessment_id)
+    deleted = delete_assessment_by_id(conn, assessment_id, student_id=student_id)
     if not deleted:
         raise AssessmentNotFoundError(f"Assessment with id {assessment_id} was not found.")

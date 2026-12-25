@@ -62,6 +62,7 @@ class AssessmentApiTestCase(unittest.TestCase):
             columns,
             [
                 "id",
+                "student_id",
                 "created_at",
                 "assessment_data",
                 "predicted_category",

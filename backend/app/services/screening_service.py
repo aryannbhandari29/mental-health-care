@@ -24,6 +24,7 @@ from app.database.screening_repository import (
     fetch_screenings,
     insert_screening,
 )
+from app.services.student_auth_service import resolve_current_student_id
 
 ALLOWED_SCORE_FIELDS = frozenset({"answers"})
 ALLOWED_SAVE_FIELDS = frozenset({"consent", "screening_type", "answers"})
@@ -427,6 +428,7 @@ def save_screening(payload: Any) -> dict[str, Any]:
     created_at = datetime.now(timezone.utc).isoformat()
     answers_json = json.dumps(answers, separators=(",", ":"))
 
+    student_id = resolve_current_student_id()
     conn = get_db()
     new_id = insert_screening(
         conn,
@@ -437,8 +439,9 @@ def save_screening(payload: Any) -> dict[str, Any]:
         max_score=computed["max_score"],
         severity=computed["severity"],
         safety_flagged=computed["safety_flagged"],
+        student_id=student_id,
     )
-    row = fetch_screening_by_id(conn, new_id)
+    row = fetch_screening_by_id(conn, new_id, student_id=student_id)
     if row is None:
         raise ScreeningServiceError("Failed to retrieve newly saved screening.")
 
@@ -469,8 +472,11 @@ def list_screenings(
                 f"'limit' query parameter must be between 1 and {MAX_LIMIT}."
             )
 
+    student_id = resolve_current_student_id()
     conn = get_db()
-    rows = fetch_screenings(conn, screening_type=resolved_type, limit=limit)
+    rows = fetch_screenings(
+        conn, screening_type=resolved_type, limit=limit, student_id=student_id
+    )
     return [_serialize_row(row) for row in rows]
 
 
@@ -479,8 +485,9 @@ def delete_screening(screening_id: int) -> None:
     if screening_id < 1:
         raise ScreeningValidationError("Screening ID must be a positive integer.")
 
+    student_id = resolve_current_student_id()
     conn = get_db()
-    deleted = delete_screening_by_id(conn, screening_id)
+    deleted = delete_screening_by_id(conn, screening_id, student_id=student_id)
     if not deleted:
         raise ScreeningNotFoundError(
             f"Screening with id {screening_id} was not found."

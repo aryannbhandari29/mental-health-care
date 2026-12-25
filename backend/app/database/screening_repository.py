@@ -1,4 +1,4 @@
-"""Parameterized SQLite queries for the screenings table (PHQ-9 & GAD-7)."""
+"""Parameterized SQLite queries for the screenings table (student-scoped)."""
 
 from __future__ import annotations
 
@@ -15,11 +15,13 @@ def insert_screening(
     max_score: int,
     severity: str,
     safety_flagged: bool,
+    student_id: str = "local",
 ) -> int:
     """Insert a new screening row and return its generated ID."""
     cursor = conn.execute(
         """
         INSERT INTO screenings (
+            student_id,
             created_at,
             screening_type,
             answers,
@@ -28,9 +30,10 @@ def insert_screening(
             severity,
             safety_flagged
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?);
         """,
         (
+            student_id,
             created_at,
             screening_type,
             answers_json,
@@ -49,16 +52,17 @@ def fetch_screenings(
     *,
     screening_type: str | None = None,
     limit: int | None = None,
+    student_id: str = "local",
 ) -> list[sqlite3.Row]:
-    """Retrieve saved screening rows ordered from newest to oldest."""
-    conditions: list[str] = []
-    params: list[object] = []
+    """Retrieve saved screening rows for student_id ordered newest to oldest."""
+    conditions: list[str] = ["student_id = ?"]
+    params: list[object] = [student_id]
 
     if screening_type is not None:
         conditions.append("screening_type = ?")
         params.append(screening_type)
 
-    where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+    where_clause = f"WHERE {' AND '.join(conditions)}"
     limit_clause = "LIMIT ?" if limit is not None else ""
     if limit is not None:
         params.append(limit)
@@ -85,8 +89,10 @@ def fetch_screenings(
 def fetch_screening_by_id(
     conn: sqlite3.Connection,
     screening_id: int,
+    *,
+    student_id: str = "local",
 ) -> sqlite3.Row | None:
-    """Retrieve a single screening row by ID, or None if not found."""
+    """Retrieve a single screening row by ID scoped to student_id."""
     cursor = conn.execute(
         """
         SELECT
@@ -99,9 +105,9 @@ def fetch_screening_by_id(
             severity,
             safety_flagged
         FROM screenings
-        WHERE id = ?;
+        WHERE id = ? AND student_id = ?;
         """,
-        (screening_id,),
+        (screening_id, student_id),
     )
     return cursor.fetchone()
 
@@ -109,11 +115,13 @@ def fetch_screening_by_id(
 def delete_screening_by_id(
     conn: sqlite3.Connection,
     screening_id: int,
+    *,
+    student_id: str = "local",
 ) -> bool:
-    """Delete a single screening row by ID. Return True if a row was deleted."""
+    """Delete a single screening row by ID scoped to student_id."""
     cursor = conn.execute(
-        "DELETE FROM screenings WHERE id = ?;",
-        (screening_id,),
+        "DELETE FROM screenings WHERE id = ? AND student_id = ?;",
+        (screening_id, student_id),
     )
     conn.commit()
     return cursor.rowcount > 0

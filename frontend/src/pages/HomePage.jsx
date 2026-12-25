@@ -143,10 +143,10 @@ export default function HomePage({ latestScreenings }) {
     loadDashboard();
   }, [loadDashboard]);
 
-  const weeklyMoodCount = summary?.mood?.weekly_count || 0;
-  const weeklyJournalCount = summary?.journal?.weekly_count || 0;
-  const weeklyBreathingCount = summary?.breathing?.weekly_count || 0;
-  const avgMood = summary?.mood?.weekly_average;
+  const weeklyMoodCount = summary?.weekly_mood_count || 0;
+  const weeklyJournalCount = summary?.journal_this_week || 0;
+  const weeklyBreathingCount = summary?.breathing_sessions_this_week || 0;
+  const avgMood = summary?.weekly_mood_average;
   const totalCheckIns = weeklyMoodCount + weeklyJournalCount + weeklyBreathingCount;
   const weeklyGoalPct = Math.min(100, Math.round((totalCheckIns / 7) * 100));
 
@@ -208,13 +208,13 @@ export default function HomePage({ latestScreenings }) {
           </Link>
 
           <Link to="/journal" className="stat-card">
-            <div className="stat-number">{summary?.journal?.total_count || 0}</div>
+            <div className="stat-number">{summary?.journal_total || 0}</div>
             <div className="stat-label">Journal Entries</div>
             <div className="stat-sub">{weeklyJournalCount} this week</div>
           </Link>
 
           <Link to="/breathing" className="stat-card">
-            <div className="stat-number">{summary?.breathing?.total_sessions || 0}</div>
+            <div className="stat-number">{summary?.breathing_sessions_total || 0}</div>
             <div className="stat-label">Breathing Sessions</div>
             <div className="stat-sub">{weeklyBreathingCount} this week</div>
           </Link>

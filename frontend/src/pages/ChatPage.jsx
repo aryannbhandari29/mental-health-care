@@ -1,7 +1,34 @@
-import { useEffect, useRef, useState } from "react";
-import { Bot, Globe, MessageCircleHeart, Send, User } from "lucide-react";
-import { fetchChatStatus, sendChatMessage } from "../services/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  ArrowRight,
+  Bot,
+  Globe,
+  Lock,
+  LogOut,
+  MessageCircleHeart,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  User,
+} from "lucide-react";
+import {
+  deleteAllMyData,
+  fetchAiPrivacy,
+  fetchChatStatus,
+  fetchCurrentStudent,
+  getAuthToken,
+  loginStudent,
+  logoutStudent,
+  registerStudent,
+  sendChatMessage,
+  setAuthToken,
+  updateAiPrivacy,
+} from "../services/api";
 import ConfirmDeleteButton from "../components/ConfirmDeleteButton";
+import Modal from "../components/Modal";
+import NotificationToast from "../components/NotificationToast";
 import PageHeader from "../components/PageHeader";
 import SafetySupportCard from "../components/SafetySupportCard";
 import StatusAlert from "../components/StatusAlert";
@@ -10,9 +37,9 @@ const MAX_MESSAGE_LENGTH = 2000;
 
 const SUGGESTED_PROMPTS = [
   "I'm feeling overwhelmed today. Can we break things down gently?",
+  "Why am I having trouble focusing on my studies lately?",
   "Guide me through a short calming breathing exercise.",
   "Share 3 reflective journaling prompts for stress relief.",
-  "What grounding technique helps when my mind is racing?",
 ];
 
 const LOCATION_OPTIONS = [
@@ -23,34 +50,177 @@ const LOCATION_OPTIONS = [
   { value: "uk", label: "United Kingdom" },
 ];
 
+const CATEGORY_LABELS = {
+  phq9: "PHQ-9",
+  gad7: "GAD-7",
+  workplace: "Workplace Survey",
+  moods: "Mood History",
+  journal: "Journal",
+};
+
 export default function ChatPage() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [location, setLocation] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [toast, setToast] = useState(null);
+
   const [chatStatus, setChatStatus] = useState({ checked: false, configured: false });
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [prefs, setPrefs] = useState({
+    share_phq9: true,
+    share_gad7: true,
+    share_workplace: true,
+    share_moods: true,
+    share_journal: false,
+    journal_consent_at: null,
+  });
+  const [counts, setCounts] = useState({
+    phq9: 0,
+    gad7: 0,
+    workplace: 0,
+    moods: 0,
+    journal: 0,
+    breathing: 0,
+  });
+  const [journalConsentTick, setJournalConsentTick] = useState(false);
+  const [savingPrefs, setSavingPrefs] = useState(false);
+  const [prefError, setPrefError] = useState("");
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
+
+  const [student, setStudent] = useState(null);
+  const [authMode, setAuthMode] = useState("login");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authName, setAuthName] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
 
   const endRef = useRef(null);
   const inputRef = useRef(null);
 
-  useEffect(() => {
-    let active = true;
-    fetchChatStatus()
-      .then((data) => {
-        if (!active) return;
-        setChatStatus({ checked: true, configured: Boolean(data?.configured) });
-      })
-      .catch(() => {
-        if (!active) return;
-        setChatStatus({ checked: true, configured: false });
-      });
-    return () => { active = false; };
+  const loadContextState = useCallback(async () => {
+    try {
+      const [statusData, privacyData, meData] = await Promise.all([
+        fetchChatStatus(),
+        fetchAiPrivacy(),
+        fetchCurrentStudent(),
+      ]);
+      setChatStatus({ checked: true, configured: Boolean(statusData?.configured) });
+      if (privacyData?.preferences) setPrefs(privacyData.preferences);
+      if (privacyData?.counts) setCounts(privacyData.counts);
+      if (meData?.student) setStudent(meData.student);
+    } catch {
+      setChatStatus((prev) => ({ ...prev, checked: true }));
+    }
   }, []);
+
+  useEffect(() => {
+    loadContextState();
+  }, [loadContextState]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, sending]);
+
+  const totalSaved =
+    counts.phq9 +
+    counts.gad7 +
+    counts.workplace +
+    counts.moods +
+    counts.journal +
+    counts.breathing;
+
+  async function handleTogglePref(key, nextValue) {
+    setPrefError("");
+    if (key === "share_journal" && nextValue && !journalConsentTick) {
+      setPrefError(
+        "Please check the journal privacy consent box below before sharing journal entries with AI Support."
+      );
+      return;
+    }
+    setSavingPrefs(true);
+    try {
+      const payload = { [key]: nextValue };
+      if (key === "share_journal" && nextValue) {
+        payload.journal_consent = true;
+      }
+      const data = await updateAiPrivacy(payload);
+      if (data?.preferences) setPrefs(data.preferences);
+      if (data?.counts) setCounts(data.counts);
+      if (key === "share_journal" && !nextValue) {
+        setJournalConsentTick(false);
+      }
+      setToast({
+        variant: "success",
+        message: "AI sharing preferences updated.",
+      });
+    } catch (err) {
+      setPrefError(err.message || "Could not update AI privacy preferences.");
+    } finally {
+      setSavingPrefs(false);
+    }
+  }
+
+  async function handleDeleteAll() {
+    setDeletingAll(true);
+    setPrefError("");
+    try {
+      await deleteAllMyData();
+      setConfirmDeleteAll(false);
+      setJournalConsentTick(false);
+      setToast({
+        variant: "success",
+        message: "All your saved records have been permanently deleted.",
+      });
+      await loadContextState();
+    } catch (err) {
+      setPrefError(err.message || "Could not delete saved records.");
+    } finally {
+      setDeletingAll(false);
+    }
+  }
+
+  async function handleAuthSubmit(event) {
+    event.preventDefault();
+    setPrefError("");
+    setAuthBusy(true);
+    try {
+      const res =
+        authMode === "register"
+          ? await registerStudent({
+              email: authEmail,
+              displayName: authName,
+              password: authPassword,
+            })
+          : await loginStudent({ email: authEmail, password: authPassword });
+      setAuthToken(res.token);
+      setAuthPassword("");
+      setMessages([]);
+      setToast({
+        variant: "success",
+        message: `Signed in as ${res.student.display_name}.`,
+      });
+      await loadContextState();
+    } catch (err) {
+      setPrefError(err.message || "Authentication failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      if (getAuthToken()) await logoutStudent();
+    } catch {
+      // Clear local session regardless
+    }
+    setAuthToken(null);
+    setMessages([]);
+    setToast({ variant: "success", message: "Signed out to local mode." });
+    await loadContextState();
+  }
 
   async function handleSend(textOverride) {
     const trimmed = (textOverride !== undefined ? textOverride : input).trim();
@@ -77,7 +247,12 @@ export default function ChatPage() {
     setSending(true);
 
     try {
-      const data = await sendChatMessage({ message: trimmed, history: historyPayload, location });
+      const data = await sendChatMessage({
+        message: trimmed,
+        history: historyPayload,
+        location,
+      });
+
       setMessages((prev) => [
         ...prev,
         {
@@ -85,7 +260,13 @@ export default function ChatPage() {
           role: "assistant",
           content: data.reply,
           safetyFlagged: Boolean(data.safety_flagged),
-          safetyResources: Array.isArray(data.safety_resources) ? data.safety_resources : [],
+          safetyResources: Array.isArray(data.safety_resources)
+            ? data.safety_resources
+            : [],
+          contextUsed: Array.isArray(data.context_used) ? data.context_used : [],
+          suggestedAssessments: Array.isArray(data.suggested_assessments)
+            ? data.suggested_assessments
+            : [],
         },
       ]);
     } catch (err) {
@@ -110,19 +291,59 @@ export default function ChatPage() {
     inputRef.current?.focus();
   }
 
+  const sharedSummary = [
+    prefs.share_phq9 && "PHQ-9",
+    prefs.share_gad7 && "GAD-7",
+    prefs.share_workplace && "Workplace Survey",
+    prefs.share_moods && "Mood History",
+    prefs.share_journal && "Journal",
+  ].filter(Boolean);
+
   return (
     <section className="card page-stack">
       <PageHeader
         title="AI Mental Health Support"
-        description="A calm space to talk through stress, emotions, and everyday coping strategies. Responses are AI-generated, not professional care."
+        description="A personalized wellness companion that can use your available check-ins and mood patterns to give more relevant support."
         actions={
-          chatStatus.checked && (
-            <span className={`badge ${chatStatus.configured ? "badge-success" : "badge-warning"}`}>
-              {chatStatus.configured ? "Assistant Ready" : "Setup Needed"}
-            </span>
-          )
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setPrefError("");
+                loadContextState();
+                setPrivacyOpen(true);
+              }}
+            >
+              <Lock size={14} aria-hidden="true" />
+              Personalization &amp; Privacy
+            </button>
+            {chatStatus.checked && (
+              <span className={`badge ${chatStatus.configured ? "badge-success" : "badge-warning"}`}>
+                {chatStatus.configured ? "Assistant Ready" : "Setup Needed"}
+              </span>
+            )}
+          </div>
         }
       />
+
+      <div className="alert alert-info" role="note" style={{ padding: "0.7rem 1rem" }}>
+        <Sparkles size={16} aria-hidden="true" />
+        <div className="alert-content" style={{ fontSize: "0.87rem" }}>
+          <span>
+            Your AI companion can use your completed assessments and mood history to provide
+            more relevant support.{" "}
+            {sharedSummary.length > 0 ? (
+              <>
+                Sharing: <strong>{sharedSummary.join(", ")}</strong>.
+              </>
+            ) : (
+              <strong>Personalization is currently paused.</strong>
+            )}{" "}
+            Journal entries are never shared without your explicit consent.
+          </span>
+        </div>
+      </div>
 
       {chatStatus.checked && !chatStatus.configured && (
         <StatusAlert
@@ -164,7 +385,10 @@ export default function ChatPage() {
               </span>
               <h3 style={{ fontSize: "1.2rem" }}>How are you feeling today?</h3>
               <p style={{ color: "var(--text-secondary)", fontSize: "0.93rem" }}>
-                Share what's on your mind or pick a prompt below. Conversations stay in this session only.
+                {student?.authenticated
+                  ? `Welcome back, ${student.display_name}. `
+                  : ""}
+                Share what's on your mind or pick a prompt below. Conversations are not saved automatically.
               </p>
               <div className="starter-grid">
                 {SUGGESTED_PROMPTS.map((prompt) => (
@@ -189,15 +413,37 @@ export default function ChatPage() {
                     {isUser ? <User size={15} /> : <Bot size={15} />}
                   </div>
                   <div className="chat-bubble-col">
-                    <div className={`chat-bubble ${isUser ? "user" : "assistant"}${msg.safetyFlagged ? " safety" : ""}`}>
+                    <div
+                      className={`chat-bubble ${isUser ? "user" : "assistant"}${
+                        msg.safetyFlagged ? " safety" : ""
+                      }`}
+                    >
                       <p className="chat-text">{msg.content}</p>
                     </div>
                     {!isUser && (
                       <span className="chat-submeta">
                         {msg.safetyFlagged
                           ? "Safety support guidance · Not an emergency service"
+                          : msg.contextUsed?.length > 0
+                          ? `AI response · Context used: ${msg.contextUsed
+                              .map((k) => CATEGORY_LABELS[k] || k)
+                              .join(", ")}`
                           : "AI-generated wellness response"}
                       </span>
+                    )}
+                    {!isUser && msg.suggestedAssessments?.length > 0 && (
+                      <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+                        {msg.suggestedAssessments.map((rec) => (
+                          <Link
+                            key={rec.type}
+                            to={rec.route}
+                            className="btn btn-secondary btn-sm"
+                          >
+                            Optional {rec.name} Check-in
+                            <ArrowRight size={13} aria-hidden="true" />
+                          </Link>
+                        ))}
+                      </div>
                     )}
                     {msg.safetyFlagged && (
                       <SafetySupportCard
@@ -263,10 +509,193 @@ export default function ChatPage() {
             </button>
           </div>
           <span className="field-helper">
-            {input.length}/{MAX_MESSAGE_LENGTH} · Not for emergencies · Journal &amp; assessments are never shared here
+            {input.length}/{MAX_MESSAGE_LENGTH} · Not a medical diagnosis or emergency service
           </span>
         </form>
       </div>
+
+      <Modal
+        open={privacyOpen}
+        title="AI Personalization & Privacy"
+        onClose={() => {
+          if (!deletingAll) {
+            setConfirmDeleteAll(false);
+            setPrivacyOpen(false);
+          }
+        }}
+        actions={
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              setConfirmDeleteAll(false);
+              setPrivacyOpen(false);
+            }}
+          >
+            Done
+          </button>
+        }
+      >
+        <div className="form-stack" style={{ gap: "0.9rem" }}>
+          <p className="field-helper" style={{ fontSize: "0.87rem", color: "var(--text-secondary)" }}>
+            Choose which of your saved wellness categories AI Support may reference when
+            generating replies via Gemini. Only summaries of enabled categories for your
+            account are sent.
+          </p>
+
+          {prefError && <StatusAlert variant="error" message={prefError} />}
+
+          <div>
+            {[
+              { key: "share_phq9", label: "PHQ-9 Assessment", count: counts.phq9 },
+              { key: "share_gad7", label: "GAD-7 Assessment", count: counts.gad7 },
+              { key: "share_workplace", label: "Workplace Survey", count: counts.workplace },
+              { key: "share_moods", label: "Mood History", count: counts.moods },
+            ].map((item) => (
+              <div key={item.key} className="setting-row" style={{ padding: "0.62rem 0" }}>
+                <div className="setting-copy">
+                  <strong>{item.label}</strong>
+                  <span>{item.count > 0 ? `${item.count} saved` : "No saved records yet"}</span>
+                </div>
+                <label className="consent-checkbox" style={{ gap: "0.4rem", fontSize: "0.84rem" }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(prefs[item.key])}
+                    disabled={savingPrefs}
+                    onChange={(e) => handleTogglePref(item.key, e.target.checked)}
+                  />
+                  <span>{prefs[item.key] ? "Shared" : "Off"}</span>
+                </label>
+              </div>
+            ))}
+          </div>
+
+          <div className="consent-box" style={{ gap: "0.55rem", padding: "0.85rem 1rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+              <div>
+                <strong style={{ fontSize: "0.91rem" }}>Private Journal</strong>
+                <span className="field-helper" style={{ display: "block" }}>
+                  {counts.journal > 0 ? `${counts.journal} saved` : "No saved entries yet"} · Off by default
+                </span>
+              </div>
+              <label className="consent-checkbox" style={{ gap: "0.4rem", fontSize: "0.84rem" }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(prefs.share_journal)}
+                  disabled={savingPrefs}
+                  onChange={(e) => handleTogglePref("share_journal", e.target.checked)}
+                />
+                <span>{prefs.share_journal ? "Shared" : "Off"}</span>
+              </label>
+            </div>
+            {!prefs.share_journal && (
+              <label className="consent-checkbox" style={{ fontSize: "0.82rem" }}>
+                <input
+                  type="checkbox"
+                  checked={journalConsentTick}
+                  onChange={(e) => setJournalConsentTick(e.target.checked)}
+                />
+                <span>
+                  I explicitly consent to sending excerpts from my recent journal entries
+                  to the external Gemini AI service solely to personalize my support replies.
+                </span>
+              </label>
+            )}
+          </div>
+
+          {/* Account section for multi-student isolation */}
+          <div className="card-inner" style={{ padding: "0.85rem 1rem" }}>
+            {student?.authenticated ? (
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+                <div>
+                  <strong style={{ fontSize: "0.9rem" }}>{student.display_name}</strong>
+                  <span className="field-helper" style={{ display: "block" }}>
+                    {student.email} · Isolated account
+                  </span>
+                </div>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout}>
+                  <LogOut size={13} aria-hidden="true" />
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <form className="form-stack" style={{ gap: "0.55rem" }} onSubmit={handleAuthSubmit}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <strong style={{ fontSize: "0.88rem" }}>Student Account (Optional)</strong>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ padding: "0.2rem 0.55rem", fontSize: "0.78rem" }}
+                    onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}
+                  >
+                    {authMode === "login" ? "Create account" : "Sign in instead"}
+                  </button>
+                </div>
+                {authMode === "register" && (
+                  <input
+                    type="text"
+                    placeholder="Display name"
+                    value={authName}
+                    onChange={(e) => setAuthName(e.target.value)}
+                    className="text-input"
+                    style={{ padding: "0.5rem 0.75rem", fontSize: "0.86rem" }}
+                    required
+                  />
+                )}
+                <input
+                  type="email"
+                  placeholder="Email address"
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  className="text-input"
+                  style={{ padding: "0.5rem 0.75rem", fontSize: "0.86rem" }}
+                  required
+                />
+                <input
+                  type="password"
+                  placeholder="Password (min 8 chars)"
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  className="text-input"
+                  style={{ padding: "0.5rem 0.75rem", fontSize: "0.86rem" }}
+                  required
+                />
+                <button type="submit" className="btn btn-primary btn-sm" disabled={authBusy}>
+                  <ShieldCheck size={14} aria-hidden="true" />
+                  {authMode === "register" ? "Register & Sign In" : "Sign In"}
+                </button>
+              </form>
+            )}
+          </div>
+
+          {/* User Data Deletion (preserved after removing Settings) */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.6rem", flexWrap: "wrap", paddingTop: "0.35rem", borderTop: "1px solid var(--border)" }}>
+            <span className="field-helper">{totalSaved} saved record(s) under this profile.</span>
+            {confirmDeleteAll ? (
+              <div className="confirm-inline">
+                <button type="button" className="btn btn-danger btn-sm" disabled={deletingAll} onClick={handleDeleteAll}>
+                  {deletingAll ? "Deleting..." : "Confirm Delete All"}
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmDeleteAll(false)}>
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-danger-outline btn-sm"
+                disabled={totalSaved === 0}
+                onClick={() => setConfirmDeleteAll(true)}
+              >
+                <Trash2 size={13} aria-hidden="true" />
+                Delete All My Records
+              </button>
+            )}
+          </div>
+        </div>
+      </Modal>
+
+      <NotificationToast toast={toast} onDismiss={() => setToast(null)} />
     </section>
   );
 }

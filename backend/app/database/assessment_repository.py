@@ -1,9 +1,8 @@
-"""Parameterized SQLite queries for the assessments table."""
+"""Parameterized SQLite queries for the assessments table (student-scoped)."""
 
 from __future__ import annotations
 
 import sqlite3
-from typing import Any
 
 
 def insert_assessment(
@@ -14,20 +13,23 @@ def insert_assessment(
     predicted_category: str,
     estimated_probabilities_json: str,
     model_version: str,
+    student_id: str = "local",
 ) -> int:
     """Insert a new assessment row and return its generated ID."""
     cursor = conn.execute(
         """
         INSERT INTO assessments (
+            student_id,
             created_at,
             assessment_data,
             predicted_category,
             estimated_probabilities,
             model_version
         )
-        VALUES (?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?);
         """,
         (
+            student_id,
             created_at,
             assessment_data_json,
             predicted_category,
@@ -43,8 +45,9 @@ def fetch_assessments(
     conn: sqlite3.Connection,
     *,
     limit: int | None = None,
+    student_id: str = "local",
 ) -> list[sqlite3.Row]:
-    """Retrieve saved assessment rows ordered from newest to oldest."""
+    """Retrieve saved assessment rows for student_id ordered newest to oldest."""
     if limit is not None:
         cursor = conn.execute(
             """
@@ -56,10 +59,11 @@ def fetch_assessments(
                 estimated_probabilities,
                 model_version
             FROM assessments
+            WHERE student_id = ?
             ORDER BY id DESC
             LIMIT ?;
             """,
-            (limit,),
+            (student_id, limit),
         )
     else:
         cursor = conn.execute(
@@ -72,8 +76,10 @@ def fetch_assessments(
                 estimated_probabilities,
                 model_version
             FROM assessments
+            WHERE student_id = ?
             ORDER BY id DESC;
-            """
+            """,
+            (student_id,),
         )
     return list(cursor.fetchall())
 
@@ -81,8 +87,10 @@ def fetch_assessments(
 def fetch_assessment_by_id(
     conn: sqlite3.Connection,
     assessment_id: int,
+    *,
+    student_id: str = "local",
 ) -> sqlite3.Row | None:
-    """Retrieve a single assessment row by ID, or None if not found."""
+    """Retrieve a single assessment row by ID scoped to student_id."""
     cursor = conn.execute(
         """
         SELECT
@@ -93,9 +101,9 @@ def fetch_assessment_by_id(
             estimated_probabilities,
             model_version
         FROM assessments
-        WHERE id = ?;
+        WHERE id = ? AND student_id = ?;
         """,
-        (assessment_id,),
+        (assessment_id, student_id),
     )
     return cursor.fetchone()
 
@@ -103,11 +111,13 @@ def fetch_assessment_by_id(
 def delete_assessment_by_id(
     conn: sqlite3.Connection,
     assessment_id: int,
+    *,
+    student_id: str = "local",
 ) -> bool:
-    """Delete a single assessment row by ID. Return True if a row was deleted."""
+    """Delete a single assessment row by ID scoped to student_id."""
     cursor = conn.execute(
-        "DELETE FROM assessments WHERE id = ?;",
-        (assessment_id,),
+        "DELETE FROM assessments WHERE id = ? AND student_id = ?;",
+        (assessment_id, student_id),
     )
     conn.commit()
     return cursor.rowcount > 0

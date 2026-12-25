@@ -12,11 +12,16 @@ from app.config import Config, get_config
 from app.database import init_app as init_db_app
 from app.database import init_db
 from app.routes import register_blueprints
+from app.services.student_auth_service import AuthUnauthorizedError
 from app.utils import SlidingWindowRateLimiter
 
 
 def _register_error_handlers(app: Flask) -> None:
     """Register standardized JSON error handlers."""
+
+    @app.errorhandler(AuthUnauthorizedError)
+    def handle_auth_error(error: AuthUnauthorizedError) -> tuple[Response, int]:
+        return jsonify({"error": "Unauthorized", "message": str(error)}), 401
 
     @app.errorhandler(HTTPException)
     def handle_http_exception(error: HTTPException) -> tuple[Response, int]:
@@ -83,7 +88,7 @@ def create_app(config_object: type[Config] | str | None = None) -> Flask:
             r"/api/*": {
                 "origins": app.config["CORS_ORIGINS"],
                 "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-                "allow_headers": ["Content-Type", "Accept"],
+                "allow_headers": ["Content-Type", "Accept", "Authorization"],
             }
         },
         supports_credentials=False,

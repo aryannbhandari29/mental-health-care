@@ -9,7 +9,7 @@ export default function Footer() {
           For personal wellness and reflection, not medical diagnosis.
         </span>
         <div className="app-footer-links">
-          <Link to="/settings">Settings &amp; Privacy</Link>
+          <Link to="/chat">AI Privacy</Link>
           <Link to="/model-info">Model Info</Link>
           <Link to="/reports">Reports</Link>
         </div>

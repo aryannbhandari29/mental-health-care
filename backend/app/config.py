@@ -66,6 +66,7 @@ class Config:
     RATE_LIMIT_ENABLED: bool = _parse_bool(os.getenv("RATE_LIMIT_ENABLED"), default=True)
     CHAT_RATE_LIMIT_REQUESTS: int = int(os.getenv("CHAT_RATE_LIMIT_REQUESTS", "20"))
     CHAT_RATE_LIMIT_WINDOW_SECONDS: int = int(os.getenv("CHAT_RATE_LIMIT_WINDOW_SECONDS", "60"))
+    AUTH_REQUIRED: bool = _parse_bool(os.getenv("AUTH_REQUIRED"), default=False)
     PREDICT_RATE_LIMIT_REQUESTS: int = int(os.getenv("PREDICT_RATE_LIMIT_REQUESTS", "30"))
     PREDICT_RATE_LIMIT_WINDOW_SECONDS: int = int(os.getenv("PREDICT_RATE_LIMIT_WINDOW_SECONDS", "60"))
     MAX_CONTENT_LENGTH: int = 1 * 1024 * 1024  # 1 MB request body limit

@@ -24,6 +24,7 @@ from app.database.wellness_repository import (
     insert_mood_entry,
     update_journal_entry_by_id,
 )
+from app.services.student_auth_service import resolve_current_student_id
 
 ALLOWED_EMOTIONS: tuple[str, ...] = (
     "calm",
@@ -249,6 +250,7 @@ def save_mood_entry(payload: Any) -> dict[str, Any]:
         raise WellnessValidationError(f"'note' must be at most {MAX_NOTE_LENGTH} characters.")
 
     created_at = datetime.now(timezone.utc).isoformat()
+    student_id = resolve_current_student_id()
     conn = get_db()
     new_id = insert_mood_entry(
         conn,
@@ -257,8 +259,9 @@ def save_mood_entry(payload: Any) -> dict[str, Any]:
         mood_score=mood_score,
         emotions_json=json.dumps(emotions, separators=(",", ":")),
         note=note,
+        student_id=student_id,
     )
-    row = fetch_mood_entry_by_id(conn, new_id)
+    row = fetch_mood_entry_by_id(conn, new_id, student_id=student_id)
     if row is None:
         raise WellnessServiceError("Failed to retrieve saved mood entry.")
     return _serialize_mood(row)
@@ -276,8 +279,9 @@ def list_mood_entries(range_param: str | None = None) -> dict[str, Any]:
     else:
         raise WellnessValidationError("'range' must be 'week', 'month', or 'all'.")
 
+    student_id = resolve_current_student_id()
     conn = get_db()
-    rows = fetch_mood_entries(conn, since_date=since_date)
+    rows = fetch_mood_entries(conn, since_date=since_date, student_id=student_id)
     entries = [_serialize_mood(row) for row in rows]
     stats = _compute_mood_stats(entries)
     return {
@@ -290,8 +294,9 @@ def list_mood_entries(range_param: str | None = None) -> dict[str, Any]:
 
 def delete_mood_entry(entry_id: int) -> None:
     _validate_positive_id(entry_id)
+    student_id = resolve_current_student_id()
     conn = get_db()
-    if not delete_mood_entry_by_id(conn, entry_id):
+    if not delete_mood_entry_by_id(conn, entry_id, student_id=student_id):
         raise WellnessNotFoundError(f"Mood entry with id {entry_id} was not found.")
 
 
@@ -327,6 +332,7 @@ def save_journal_entry(payload: Any) -> dict[str, Any]:
     title, content, emotions = _validate_journal_fields(data)
 
     now = datetime.now(timezone.utc).isoformat()
+    student_id = resolve_current_student_id()
     conn = get_db()
     new_id = insert_journal_entry(
         conn,
@@ -335,8 +341,9 @@ def save_journal_entry(payload: Any) -> dict[str, Any]:
         title=title,
         content=content,
         emotions_json=json.dumps(emotions, separators=(",", ":")),
+        student_id=student_id,
     )
-    row = fetch_journal_entry_by_id(conn, new_id)
+    row = fetch_journal_entry_by_id(conn, new_id, student_id=student_id)
     if row is None:
         raise WellnessServiceError("Failed to retrieve saved journal entry.")
     return _serialize_journal(row)
@@ -349,6 +356,7 @@ def edit_journal_entry(entry_id: int, payload: Any) -> dict[str, Any]:
     title, content, emotions = _validate_journal_fields(data)
 
     now = datetime.now(timezone.utc).isoformat()
+    student_id = resolve_current_student_id()
     conn = get_db()
     updated = update_journal_entry_by_id(
         conn,
@@ -357,10 +365,11 @@ def edit_journal_entry(entry_id: int, payload: Any) -> dict[str, Any]:
         title=title,
         content=content,
         emotions_json=json.dumps(emotions, separators=(",", ":")),
+        student_id=student_id,
     )
     if not updated:
         raise WellnessNotFoundError(f"Journal entry with id {entry_id} was not found.")
-    row = fetch_journal_entry_by_id(conn, entry_id)
+    row = fetch_journal_entry_by_id(conn, entry_id, student_id=student_id)
     if row is None:
         raise WellnessServiceError("Failed to retrieve updated journal entry.")
     return _serialize_journal(row)
@@ -388,16 +397,20 @@ def list_journal_entries(
         emotion = tag
 
     limit = _validate_limit(limit_param)
+    student_id = resolve_current_student_id()
     conn = get_db()
-    rows = fetch_journal_entries(conn, search=search, emotion=emotion, limit=limit)
+    rows = fetch_journal_entries(
+        conn, search=search, emotion=emotion, limit=limit, student_id=student_id
+    )
     entries = [_serialize_journal(row) for row in rows]
     return {"entries": entries, "count": len(entries)}
 
 
 def delete_journal_entry(entry_id: int) -> None:
     _validate_positive_id(entry_id)
+    student_id = resolve_current_student_id()
     conn = get_db()
-    if not delete_journal_entry_by_id(conn, entry_id):
+    if not delete_journal_entry_by_id(conn, entry_id, student_id=student_id):
         raise WellnessNotFoundError(f"Journal entry with id {entry_id} was not found.")
 
 
@@ -426,6 +439,7 @@ def save_breathing_session(payload: Any) -> dict[str, Any]:
         )
 
     created_at = datetime.now(timezone.utc).isoformat()
+    student_id = resolve_current_student_id()
     conn = get_db()
     new_id = insert_breathing_session(
         conn,
@@ -433,8 +447,9 @@ def save_breathing_session(payload: Any) -> dict[str, Any]:
         exercise_type=cleaned_type,
         duration_seconds=duration,
         cycles_completed=cycles,
+        student_id=student_id,
     )
-    row = fetch_breathing_session_by_id(conn, new_id)
+    row = fetch_breathing_session_by_id(conn, new_id, student_id=student_id)
     if row is None:
         raise WellnessServiceError("Failed to retrieve saved breathing session.")
     return _serialize_breathing(row)
@@ -442,8 +457,9 @@ def save_breathing_session(payload: Any) -> dict[str, Any]:
 
 def list_breathing_sessions(limit_param: str | None = None) -> dict[str, Any]:
     limit = _validate_limit(limit_param)
+    student_id = resolve_current_student_id()
     conn = get_db()
-    rows = fetch_breathing_sessions(conn, limit=limit)
+    rows = fetch_breathing_sessions(conn, limit=limit, student_id=student_id)
     sessions = [_serialize_breathing(row) for row in rows]
     total_seconds = sum(s["duration_seconds"] for s in sessions)
     total_cycles = sum(s["cycles_completed"] for s in sessions)
@@ -457,8 +473,9 @@ def list_breathing_sessions(limit_param: str | None = None) -> dict[str, Any]:
 
 def delete_breathing_session(session_id: int) -> None:
     _validate_positive_id(session_id)
+    student_id = resolve_current_student_id()
     conn = get_db()
-    if not delete_breathing_session_by_id(conn, session_id):
+    if not delete_breathing_session_by_id(conn, session_id, student_id=student_id):
         raise WellnessNotFoundError(f"Breathing session with id {session_id} was not found.")
 
 
@@ -470,15 +487,16 @@ def get_wellness_summary() -> dict[str, Any]:
     week_start_date = (today - timedelta(days=6)).isoformat()
     week_start_iso = f"{week_start_date}T00:00:00"
 
+    student_id = resolve_current_student_id()
     conn = get_db()
-    all_moods = [_serialize_mood(r) for r in fetch_mood_entries(conn)]
+    all_moods = [_serialize_mood(r) for r in fetch_mood_entries(conn, student_id=student_id)]
     weekly_moods = [m for m in all_moods if m["entry_date"] >= week_start_date]
     weekly_stats = _compute_mood_stats(weekly_moods)
 
-    all_journal = fetch_journal_entries(conn)
+    all_journal = fetch_journal_entries(conn, student_id=student_id)
     journal_this_week = sum(1 for r in all_journal if str(r["created_at"]) >= week_start_iso)
 
-    all_breathing = [_serialize_breathing(r) for r in fetch_breathing_sessions(conn)]
+    all_breathing = [_serialize_breathing(r) for r in fetch_breathing_sessions(conn, student_id=student_id)]
     breathing_this_week = [s for s in all_breathing if s["created_at"] >= week_start_iso]
     breathing_seconds_week = sum(s["duration_seconds"] for s in breathing_this_week)
 

@@ -12,10 +12,8 @@ const Gad7Page = lazy(() => import("./pages/Gad7Page"));
 const MoodPage = lazy(() => import("./pages/MoodPage"));
 const BreathingPage = lazy(() => import("./pages/BreathingPage"));
 const JournalPage = lazy(() => import("./pages/JournalPage"));
-const BiometricsPage = lazy(() => import("./pages/BiometricsPage"));
 const HistoryPage = lazy(() => import("./pages/HistoryPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
-const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const AssessmentPage = lazy(() => import("./pages/AssessmentPage"));
 const ResultsPage = lazy(() => import("./pages/ResultsPage"));
 const ModelInfoPage = lazy(() => import("./pages/ModelInfoPage"));
@@ -122,10 +120,8 @@ export default function App() {
               <Route path="/mood" element={<MoodPage />} />
               <Route path="/breathing" element={<BreathingPage />} />
               <Route path="/journal" element={<JournalPage />} />
-              <Route path="/biometrics" element={<BiometricsPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/reports" element={<ReportsPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
               <Route
                 path="/assessment"
                 element={

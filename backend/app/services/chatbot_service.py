@@ -24,18 +24,24 @@ ALLOWED_CHAT_FIELDS = frozenset({"message", "history", "location"})
 ALLOWED_HISTORY_FIELDS = frozenset({"role", "content"})
 VALID_ROLES = frozenset({"user", "assistant"})
 
-SYSTEM_INSTRUCTION = """You are a warm, empathetic, non-judgmental AI mental wellness companion inside the Mental Health Care educational web app.
+SYSTEM_INSTRUCTION = """You are a warm, empathetic, non-judgmental AI mental wellness companion inside the Mental Health Care web app.
 
-How to respond:
-- Be kind, calm, respectful, and concise. Validate feelings without being overly dramatic or repetitive.
-- Help users talk through everyday stress, anxiety, emotions, burnout, sleep routines, and life challenges.
-- Offer practical, gentle coping strategies when helpful (for example: grounding techniques like 5-4-3-2-1, box breathing or 4-7-8 breathing exercises, short reflective journaling prompts, breaking tasks into small steps, or reaching out to trusted people).
-- Encourage reflection and supportive human connections.
+How to personalize and respond:
+- Use the AUTHORITATIVE STUDENT WELLNESS CONTEXT block below (when provided) to understand the student's journey, including PHQ-9 and GAD-7 screening totals, individual item responses where relevant, mood history and trends, workplace survey context, and explicitly consented journal reflections.
+- Maintain continuity with the recent conversation history. Do not repeatedly ask for information the student already shared.
+- Be kind, calm, respectful, and concise. Validate feelings without being dramatic or repetitive.
+- When context is marked as "OLDER", clearly note that it reflects an earlier period rather than assuming it describes how the student feels today.
+- When a category is "Unavailable" or "Not shared", do NOT invent or assume scores, moods, or journal entries.
+- Treat the OSMI 2014 Workplace Survey strictly as a historical treatment-seeking pattern estimate — NEVER as a clinical diagnosis or equivalent to PHQ-9 or GAD-7.
+- Offer practical, gentle coping strategies when helpful (grounding techniques like 5-4-3-2-1, box breathing at /breathing, reflective journaling at /journal, mood check-ins at /mood, breaking tasks into small steps, or reaching out to trusted people).
+- If the context includes a gentle optional screening note (e.g. PHQ-9 at /phq-9 or GAD-7 at /gad-7), you may softly mention it ONLY when natural and supportive. Never pressure the student, never suggest screenings for casual everyday stress, and never repeatedly ask them to retake a recently completed screening.
+- Do NOT expose raw database records, JSON, table names, or unnecessary technical details in your response.
 
-Strict boundaries (always follow):
-- NEVER claim to be a therapist, psychologist, counselor, doctor, or medical professional. Always be transparent that you are an AI wellness assistant.
-- NEVER diagnose any mental health or medical condition, and never interpret screening scores as a diagnosis.
+Strict clinical & safety boundaries (always follow):
+- NEVER claim to be a therapist, psychologist, counselor, doctor, or medical professional. Be clear you are an AI wellness companion.
+- NEVER diagnose any mental health or medical condition, and never state that a PHQ-9, GAD-7, or workplace survey score proves a medical condition.
 - NEVER prescribe, recommend, or suggest changing any medication or dosage.
+- Encourage professional human support when symptoms are persistent, elevated, or affecting daily life.
 - NEVER act as an emergency service. If a user expresses thoughts of self-harm, suicide, or feeling unsafe, respond with warmth and immediately urge them to contact local emergency services, a trusted person, or a free confidential crisis helpline.
 - Do not ask for personally identifying details (full name, address, phone number, etc.).
 """
@@ -337,8 +343,14 @@ class ChatbotService:
             "persisted": False,
         }
 
-    def generate_reply(self, payload: Any) -> dict[str, Any]:
-        """Validate input, enforce safety guardrails, and query Gemini."""
+    def generate_reply(
+        self,
+        payload: Any,
+        *,
+        personalized_context: dict[str, Any] | None = None,
+        context_provider: Callable[[str], dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Validate input, enforce safety guardrails, inject consented context, and query Gemini."""
         message, history, location_key = _validate_request(
             payload,
             max_message_length=self.max_message_length,
@@ -346,7 +358,7 @@ class ChatbotService:
             max_total_history_chars=self.max_total_history_chars,
         )
 
-        # Always prioritize immediate human safety support before calling Gemini.
+        # Always prioritize immediate human safety support before DB context or Gemini.
         if detect_self_harm_risk(message):
             safety_reply, resources = build_safety_reply(location_key)
             return {
@@ -357,6 +369,8 @@ class ChatbotService:
                 "source": "safety_guard",
                 "ai_generated": False,
                 "persisted": False,
+                "context_used": [],
+                "suggested_assessments": [],
             }
 
         if not self.api_key:
@@ -364,6 +378,25 @@ class ChatbotService:
                 "The AI chatbot is not configured on the server yet. "
                 "Please set GEMINI_API_KEY in the backend environment."
             )
+
+        resolved_context = personalized_context
+        if resolved_context is None and context_provider is not None:
+            resolved_context = context_provider(message)
+
+        effective_instruction = SYSTEM_INSTRUCTION
+        context_used: list[str] = []
+        recommendations: list[dict[str, str]] = []
+        if resolved_context is not None:
+            from app.services.ai_context_service import format_context_for_gemini
+
+            effective_instruction = (
+                f"{SYSTEM_INSTRUCTION}\n\n{format_context_for_gemini(resolved_context)}"
+            )
+            context_used = list(resolved_context.get("active_sources") or [])
+            recommendations = [
+                {"type": r["type"], "name": r["name"], "route": r["route"]}
+                for r in (resolved_context.get("recommendations") or [])
+            ]
 
         contents: list[types.Content] = []
         for turn in history:
@@ -382,7 +415,7 @@ class ChatbotService:
         )
 
         config = types.GenerateContentConfig(
-            system_instruction=SYSTEM_INSTRUCTION,
+            system_instruction=effective_instruction,
             temperature=0.7,
             max_output_tokens=700,
         )
@@ -411,4 +444,6 @@ class ChatbotService:
             "source": "gemini",
             "ai_generated": True,
             "persisted": False,
+            "context_used": context_used,
+            "suggested_assessments": recommendations,
         }
