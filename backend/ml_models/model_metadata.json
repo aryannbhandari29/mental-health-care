@@ -1,0 +1,260 @@
+{
+  "model_version": "osmi-rf-1.0.0",
+  "algorithm": "RandomForestClassifier",
+  "trained_at": "2026-12-25T08:36:08.210949+00:00",
+  "random_state": 42,
+  "test_size": 0.2,
+  "scikit_learn_version": "1.10.0",
+  "pandas_version": "3.1.2",
+  "numpy_version": "2.5.5",
+  "dataset": {
+    "name": "OSMI 2014 Mental Health in Tech Survey",
+    "filename": "survey.csv",
+    "publisher": "Open Sourcing Mental Illness (OSMI)",
+    "license": "CC BY 4.0 / CC-BY-SA 4.0",
+    "reference_figshare_doi": "10.6084/m9.figshare.5579458",
+    "reference_openml_id": 46719,
+    "download_url": "https://raw.githubusercontent.com/Datajacker/Mental_Health_in_Tech/master/survey.csv",
+    "raw_rows": 1259,
+    "after_dedup_rows": 1259,
+    "usable_rows": 1259,
+    "target_distribution": {
+      "Yes": 637,
+      "No": 622
+    },
+    "missing_values_before_split": {
+      "Age": 8,
+      "work_interfere": 264,
+      "Gender": 0,
+      "self_employed": 18,
+      "family_history": 0,
+      "no_employees": 0,
+      "remote_work": 0,
+      "tech_company": 0,
+      "benefits": 0,
+      "care_options": 0,
+      "wellness_program": 0,
+      "seek_help": 0,
+      "anonymity": 0,
+      "leave": 0,
+      "mental_health_consequence": 0,
+      "phys_health_consequence": 0,
+      "coworkers": 0,
+      "supervisor": 0,
+      "mental_health_interview": 0,
+      "phys_health_interview": 0,
+      "mental_vs_physical": 0,
+      "obs_consequence": 0
+    },
+    "dropped_columns": [
+      "Timestamp",
+      "Country",
+      "state",
+      "comments"
+    ]
+  },
+  "target_column": "treatment",
+  "target_classes": [
+    "No",
+    "Yes"
+  ],
+  "feature_columns": [
+    "Age",
+    "work_interfere",
+    "Gender",
+    "self_employed",
+    "family_history",
+    "no_employees",
+    "remote_work",
+    "tech_company",
+    "benefits",
+    "care_options",
+    "wellness_program",
+    "seek_help",
+    "anonymity",
+    "leave",
+    "mental_health_consequence",
+    "phys_health_consequence",
+    "coworkers",
+    "supervisor",
+    "mental_health_interview",
+    "phys_health_interview",
+    "mental_vs_physical",
+    "obs_consequence"
+  ],
+  "numeric_features": {
+    "Age": {
+      "min": 18,
+      "max": 100
+    }
+  },
+  "optional_features": [
+    "self_employed",
+    "work_interfere"
+  ],
+  "allowed_categories": {
+    "work_interfere": [
+      "Never",
+      "Often",
+      "Rarely",
+      "Sometimes"
+    ],
+    "Gender": [
+      "female",
+      "male",
+      "other"
+    ],
+    "self_employed": [
+      "No",
+      "Yes"
+    ],
+    "family_history": [
+      "No",
+      "Yes"
+    ],
+    "no_employees": [
+      "1-5",
+      "100-500",
+      "26-100",
+      "500-1000",
+      "6-25",
+      "More than 1000"
+    ],
+    "remote_work": [
+      "No",
+      "Yes"
+    ],
+    "tech_company": [
+      "No",
+      "Yes"
+    ],
+    "benefits": [
+      "Don't know",
+      "No",
+      "Yes"
+    ],
+    "care_options": [
+      "No",
+      "Not sure",
+      "Yes"
+    ],
+    "wellness_program": [
+      "Don't know",
+      "No",
+      "Yes"
+    ],
+    "seek_help": [
+      "Don't know",
+      "No",
+      "Yes"
+    ],
+    "anonymity": [
+      "Don't know",
+      "No",
+      "Yes"
+    ],
+    "leave": [
+      "Don't know",
+      "Somewhat difficult",
+      "Somewhat easy",
+      "Very difficult",
+      "Very easy"
+    ],
+    "mental_health_consequence": [
+      "Maybe",
+      "No",
+      "Yes"
+    ],
+    "phys_health_consequence": [
+      "Maybe",
+      "No",
+      "Yes"
+    ],
+    "coworkers": [
+      "No",
+      "Some of them",
+      "Yes"
+    ],
+    "supervisor": [
+      "No",
+      "Some of them",
+      "Yes"
+    ],
+    "mental_health_interview": [
+      "Maybe",
+      "No",
+      "Yes"
+    ],
+    "phys_health_interview": [
+      "Maybe",
+      "No",
+      "Yes"
+    ],
+    "mental_vs_physical": [
+      "Don't know",
+      "No",
+      "Yes"
+    ],
+    "obs_consequence": [
+      "No",
+      "Yes"
+    ]
+  },
+  "split_sizes": {
+    "train_rows": 1007,
+    "test_rows": 252
+  },
+  "metrics": {
+    "train_cv_5fold_accuracy_mean": 0.8183,
+    "train_cv_5fold_accuracy_std": 0.018,
+    "test_accuracy": 0.8095,
+    "test_precision_positive_yes": 0.7941,
+    "test_recall_positive_yes": 0.8438,
+    "test_f1_positive_yes": 0.8182,
+    "test_precision_macro": 0.8109,
+    "test_recall_macro": 0.809,
+    "test_f1_macro": 0.8091,
+    "confusion_matrix_labels": [
+      "No",
+      "Yes"
+    ],
+    "confusion_matrix": [
+      [
+        96,
+        28
+      ],
+      [
+        20,
+        108
+      ]
+    ],
+    "classification_report": {
+      "No": {
+        "precision": 0.8275862068965517,
+        "recall": 0.7741935483870968,
+        "f1-score": 0.8,
+        "support": 124.0
+      },
+      "Yes": {
+        "precision": 0.7941176470588235,
+        "recall": 0.84375,
+        "f1-score": 0.8181818181818182,
+        "support": 128.0
+      },
+      "accuracy": 0.8095238095238095,
+      "macro avg": {
+        "precision": 0.8108519269776876,
+        "recall": 0.8089717741935484,
+        "f1-score": 0.8090909090909091,
+        "support": 252.0
+      },
+      "weighted avg": {
+        "precision": 0.8105863034869121,
+        "recall": 0.8095238095238095,
+        "f1-score": 0.8092352092352093,
+        "support": 252.0
+      }
+    }
+  },
+  "disclaimer": "Educational and informational estimate based on historical survey patterns (OSMI 2014). Not a clinical diagnosis or medical advice."
+}
