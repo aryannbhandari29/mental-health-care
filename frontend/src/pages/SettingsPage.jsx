@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  Info,
-  Lock,
-  MessageCircleHeart,
-  ShieldCheck,
-  Trash2,
-} from "lucide-react";
+import { ArrowRight, Info, Lock, MessageCircleHeart, ShieldCheck, Trash2 } from "lucide-react";
 import {
   deleteAssessmentById,
   deleteBreathingSessionById,
@@ -26,13 +19,7 @@ import PageHeader from "../components/PageHeader";
 import StatusAlert from "../components/StatusAlert";
 
 export default function SettingsPage() {
-  const [counts, setCounts] = useState({
-    screenings: 0,
-    moods: 0,
-    journal: 0,
-    breathing: 0,
-    workplace: 0,
-  });
+  const [counts, setCounts] = useState({ screenings: 0, moods: 0, journal: 0, breathing: 0, workplace: 0 });
   const [records, setRecords] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -67,7 +54,7 @@ export default function SettingsPage() {
         workplace: data.workplace.length,
       });
     } catch (err) {
-      setError(err.message || "Could not fetch saved record summary.");
+      setError(err.message || "Could not load saved record summary.");
     } finally {
       setLoading(false);
     }
@@ -78,11 +65,7 @@ export default function SettingsPage() {
   }, [loadCounts]);
 
   const totalSaved =
-    counts.screenings +
-    counts.moods +
-    counts.journal +
-    counts.breathing +
-    counts.workplace;
+    counts.screenings + counts.moods + counts.journal + counts.breathing + counts.workplace;
 
   async function handleDeleteAll() {
     if (!records) return;
@@ -107,84 +90,63 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="page-stack">
+    <section className="card page-stack">
       <PageHeader
         title="Settings & Privacy"
-        description="Understand how your data is handled and manage your saved records."
+        description="Manage your saved records and understand how your information is handled."
       />
 
       {error && <StatusAlert variant="error" message={error} />}
 
-      <section className="card">
+      <div className="card-inner">
         <div className="section-heading">
-          <div style={{ display: "flex", alignItems: "center", gap: "0.7rem" }}>
-            <span className="icon-chip" aria-hidden="true"><Lock size={19} /></span>
-            <div>
-              <h2>Data Storage &amp; Consent</h2>
-              <p>Clear choices before anything is remembered</p>
-            </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+            <span className="icon-chip" aria-hidden="true"><Lock size={18} /></span>
+            <h3>Data Storage &amp; Consent</h3>
           </div>
         </div>
         <div className="setting-row">
           <div className="setting-copy">
-            <strong>Explicit Opt-In Consent</strong>
-            <span>
-              Assessments, mood entries, journal reflections, and breathing sessions are
-              only saved after you actively check the consent box.
-            </span>
+            <strong>Opt-In Consent</strong>
+            <span>Assessments, moods, journal entries, and breathing sessions are saved only when you check consent.</span>
           </div>
-          <span className="badge badge-mint">Always On</span>
+          <span className="badge badge-success">Always On</span>
         </div>
         <div className="setting-row">
           <div className="setting-copy">
             <strong>Browser Storage</strong>
-            <span>
-              Your session responses and chat messages are not written to browser
-              storage or cookies.
-            </span>
+            <span>Chat messages and unsaved responses are kept only in your active session.</span>
           </div>
-          <span className="badge badge-lavender">Session Only</span>
+          <span className="badge badge-primary">Session Only</span>
         </div>
         <div className="setting-row">
           <div className="setting-copy">
-            <strong>Account Sign-In</strong>
-            <span>
-              User accounts and multi-user authentication are not yet enabled in this
-              personal edition. Please use this app in a trusted private environment.
-            </span>
+            <strong>User Accounts</strong>
+            <span>Authentication is not enabled in this single-user edition. Use on a trusted private device.</span>
           </div>
           <span className="badge badge-neutral">Single User</span>
         </div>
-      </section>
+      </div>
 
-      <section className="card">
+      <div className="card-inner">
         <div className="section-heading">
-          <div style={{ display: "flex", alignItems: "center", gap: "0.7rem" }}>
-            <span className="icon-chip peach" aria-hidden="true"><MessageCircleHeart size={19} /></span>
-            <div>
-              <h2>AI Support Data Sharing</h2>
-              <p>How conversations are handled when using AI Support</p>
-            </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+            <span className="icon-chip peach" aria-hidden="true"><MessageCircleHeart size={18} /></span>
+            <h3>AI Support Data Sharing</h3>
           </div>
         </div>
-        <p style={{ fontSize: "0.91rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-          When you send a message in <strong>AI Support</strong>, only the messages from
-          your current chat session are sent to the configured AI provider to generate a
-          reply. Your saved journal entries, mood logs, and assessment records are{" "}
-          <strong>never</strong> shared with the AI assistant automatically. AI responses
-          are supportive and informational — never a clinical diagnosis or emergency
-          service.
+        <p style={{ fontSize: "0.92rem", color: "var(--text-secondary)" }}>
+          Only the messages from your active AI Support conversation are sent to the configured AI
+          provider to generate replies. Your saved journal entries, mood logs, and assessments are{" "}
+          <strong>never</strong> sent to AI Support automatically.
         </p>
-      </section>
+      </div>
 
-      <section className="card">
+      <div className="card-inner">
         <div className="section-heading">
-          <div style={{ display: "flex", alignItems: "center", gap: "0.7rem" }}>
-            <span className="icon-chip mint" aria-hidden="true"><ShieldCheck size={19} /></span>
-            <div>
-              <h2>Saved Record Management</h2>
-              <p>Review or remove the information currently stored</p>
-            </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+            <span className="icon-chip mint" aria-hidden="true"><ShieldCheck size={18} /></span>
+            <h3>Saved Records</h3>
           </div>
           <Link to="/history" className="section-link">
             Open History <ArrowRight size={14} />
@@ -192,7 +154,7 @@ export default function SettingsPage() {
         </div>
 
         {!loading && (
-          <div className="grid-4" style={{ marginBottom: "1.1rem" }}>
+          <div className="stats-grid" style={{ marginBottom: "1rem" }}>
             <div className="answer-item">
               <span className="answer-q">Assessments</span>
               <span className="answer-a">{counts.screenings}</span>
@@ -212,40 +174,32 @@ export default function SettingsPage() {
           </div>
         )}
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem" }}>
-          <button
-            type="button"
-            className="btn btn-danger-outline btn-sm"
-            disabled={loading || totalSaved === 0}
-            onClick={() => setModalOpen(true)}
-          >
-            <Trash2 size={15} aria-hidden="true" />
-            Delete All Saved Records ({totalSaved})
-          </button>
-        </div>
-      </section>
+        <button
+          type="button"
+          className="btn btn-danger-outline btn-sm"
+          disabled={loading || totalSaved === 0}
+          onClick={() => setModalOpen(true)}
+        >
+          <Trash2 size={15} aria-hidden="true" />
+          Delete All Saved Records ({totalSaved})
+        </button>
+      </div>
 
-      <section className="card">
+      <div className="card-inner">
         <div className="record-header" style={{ alignItems: "center" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            <span className="icon-chip" aria-hidden="true"><Info size={19} /></span>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.7rem" }}>
+            <span className="icon-chip" aria-hidden="true"><Info size={18} /></span>
             <div>
-              <h2 style={{ fontSize: "1.05rem" }}>Additional Tools &amp; Transparency</h2>
-              <p style={{ fontSize: "0.86rem", color: "var(--text-muted)" }}>
-                View workplace survey methodology, evaluation details, and crisis resources.
-              </p>
+              <strong>Additional Information</strong>
+              <p className="field-helper">Workplace survey methodology, limitations, and crisis resources.</p>
             </div>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.55rem" }}>
-            <Link to="/assessment" className="btn btn-secondary btn-sm">
-              Workplace Survey
-            </Link>
-            <Link to="/model-info" className="btn btn-secondary btn-sm">
-              Model Information
-            </Link>
+            <Link to="/assessment" className="btn btn-secondary btn-sm">Workplace Survey</Link>
+            <Link to="/model-info" className="btn btn-secondary btn-sm">Model Information</Link>
           </div>
         </div>
-      </section>
+      </div>
 
       <Modal
         open={modalOpen}
@@ -262,14 +216,13 @@ export default function SettingsPage() {
           </>
         }
       >
-        <p style={{ fontSize: "0.92rem", color: "var(--text-secondary)" }}>
-          This will permanently remove all <strong>{totalSaved}</strong> saved assessments,
-          mood logs, journal entries, breathing sessions, and survey records. This action
-          cannot be undone.
+        <p style={{ fontSize: "0.93rem", color: "var(--text-secondary)" }}>
+          This will permanently remove all <strong>{totalSaved}</strong> saved assessments, mood logs,
+          journal entries, breathing sessions, and survey records. This cannot be undone.
         </p>
       </Modal>
 
       <NotificationToast toast={toast} onDismiss={() => setToast(null)} />
-    </div>
+    </section>
   );
 }

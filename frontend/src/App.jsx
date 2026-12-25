@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import Sidebar from "./components/Sidebar";
+import TopNav from "./components/TopNav";
 import Footer from "./components/Footer";
 import { PageSkeleton } from "./components/SkeletonCard";
 import { checkHealth } from "./services/api";
@@ -20,27 +20,8 @@ const AssessmentPage = lazy(() => import("./pages/AssessmentPage"));
 const ResultsPage = lazy(() => import("./pages/ResultsPage"));
 const ModelInfoPage = lazy(() => import("./pages/ModelInfoPage"));
 
-const ROUTE_TITLES = {
-  "/": "Dashboard",
-  "/chat": "AI Support",
-  "/phq-9": "PHQ-9 Assessment",
-  "/gad-7": "GAD-7 Assessment",
-  "/mood": "Mood Tracker",
-  "/breathing": "Breathing Exercises",
-  "/journal": "Journal",
-  "/biometrics": "Biometrics",
-  "/history": "History & Progress",
-  "/reports": "Reports",
-  "/settings": "Settings & Privacy",
-  "/assessment": "Workplace Wellness Survey",
-  "/results": "Survey Results",
-  "/model-info": "Model Information",
-  "/about": "Model Information",
-};
-
 export default function App() {
   const location = useLocation();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [apiStatus, setApiStatus] = useState("checking");
   const [latestResult, setLatestResult] = useState(null);
   const [latestScreenings, setLatestScreenings] = useState({
@@ -65,7 +46,6 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    setSidebarOpen(false);
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [location.pathname]);
 
@@ -99,23 +79,15 @@ export default function App() {
     }));
   }
 
-  const pageTitle = ROUTE_TITLES[location.pathname] || "Mental Health Care";
-
   return (
-    <div className="app-layout">
+    <div className="app-shell">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
 
-      <Sidebar
-        open={sidebarOpen}
-        onOpen={() => setSidebarOpen(true)}
-        onClose={() => setSidebarOpen(false)}
-        pageTitle={pageTitle}
-        apiStatus={apiStatus}
-      />
+      <div className="app-container">
+        <TopNav apiStatus={apiStatus} />
 
-      <div className="app-body">
         <main id="main-content" className="app-main" tabIndex={-1}>
           <Suspense fallback={<PageSkeleton />}>
             <Routes>
@@ -175,8 +147,9 @@ export default function App() {
             </Routes>
           </Suspense>
         </main>
-        <Footer />
       </div>
+
+      <Footer />
     </div>
   );
 }

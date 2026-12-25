@@ -25,21 +25,23 @@ export default function ResultsPage({ latestResult, onRecordSaved }) {
 
   if (!latestResult || !latestResult.prediction) {
     return (
-      <EmptyState
-        icon={ClipboardList}
-        title="No survey result yet"
-        description="Complete the optional workplace wellness survey to view pattern comparisons and charts here."
-        actions={
-          <>
-            <Link to="/assessment" className="btn btn-primary">
-              Take Survey <ArrowRight size={16} />
-            </Link>
-            <Link to="/history" className="btn btn-secondary">
-              View History
-            </Link>
-          </>
-        }
-      />
+      <section className="card">
+        <EmptyState
+          icon={ClipboardList}
+          title="No survey result yet"
+          description="Complete the optional workplace wellness survey to view pattern comparisons and charts here."
+          actions={
+            <>
+              <Link to="/assessment" className="btn btn-primary">
+                Take Survey <ArrowRight size={16} />
+              </Link>
+              <Link to="/history" className="btn btn-secondary">
+                View History
+              </Link>
+            </>
+          }
+        />
+      </section>
     );
   }
 
@@ -67,94 +69,85 @@ export default function ResultsPage({ latestResult, onRecordSaved }) {
   }
 
   return (
-    <div className="page-stack">
+    <section className="card page-stack">
       <PageHeader
-        badge={<span className="badge badge-lavender">Survey Pattern Summary</span>}
         title="Workplace Survey Results"
-        description="Historical workplace survey pattern comparison — separate from PHQ-9 and GAD-7 assessments."
+        description="Historical workplace survey pattern comparison — separate from PHQ-9 and GAD-7 check-ins."
         actions={
-          <Link to="/model-info" className="btn btn-ghost btn-sm">
-            <Info size={15} aria-hidden="true" />
+          <Link to="/model-info" className="btn btn-secondary btn-sm">
+            <Info size={14} aria-hidden="true" />
             Model Info
           </Link>
         }
       />
 
-      <section className="card card-elevated card-lavender">
-        <div className="score-hero">
-          <div style={{ maxWidth: "60ch" }}>
-            <span className="badge badge-neutral" style={{ marginBottom: "0.65rem" }}>
-              {savedRecord ? "Saved to History" : "Not Saved"}
-            </span>
-            <h2 style={{ fontSize: "clamp(1.35rem, 2.5vw, 1.7rem)", marginBottom: "0.45rem" }}>
-              {isYes
-                ? "Pattern aligns with seeking workplace support"
-                : "Pattern aligns with not reporting prior treatment"}
-            </h2>
-            <p style={{ fontSize: "0.92rem", color: "var(--text-secondary)" }}>
-              Based on historical survey responses with similar characteristics. This is
-              an informational comparison and not a diagnosis of any condition.
-            </p>
-          </div>
-        </div>
-      </section>
+      <div className={`results ${isYes ? "moderate" : "low"}`}>
+        <span className="badge badge-neutral">{savedRecord ? "Saved to History" : "Not Saved"}</span>
+        <h2 style={{ maxWidth: "40ch" }}>
+          {isYes
+            ? "Pattern aligns with seeking workplace support"
+            : "Pattern aligns with not reporting prior treatment"}
+        </h2>
+        <p style={{ maxWidth: "58ch", fontSize: "0.94rem" }}>
+          Informational comparison based on historical survey responses — not a diagnosis of any condition.
+        </p>
+      </div>
 
       <ProbabilityCharts estimatedProbabilities={prediction.estimated_probabilities} />
 
-      <section className="card">
-        {savedRecord ? (
-          <StatusAlert
-            variant="success"
-            title="Saved to History & Progress"
-            message="You can review or delete this survey record anytime."
-          >
-            <div style={{ marginTop: "0.45rem" }}>
-              <Link to="/history" className="btn btn-primary btn-sm">
-                <History size={15} aria-hidden="true" />
-                Open History
-              </Link>
-            </div>
-          </StatusAlert>
-        ) : (
-          <div className="consent-box" style={{ background: "transparent", border: "none", padding: 0 }}>
-            <h2 style={{ fontSize: "1.1rem" }}>Save this survey result?</h2>
-            <label className="consent-checkbox">
-              <input
-                type="checkbox"
-                checked={consentChecked}
-                onChange={(e) => setConsentChecked(e.target.checked)}
-              />
-              <span>
-                I understand this comparison is informational only and consent to saving
-                these responses to my history.
-              </span>
-            </label>
-            {saveError && <StatusAlert variant="error" message={saveError} />}
-            <div style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!consentChecked || saving}
-                onClick={handleSave}
-              >
-                {saving ? <><Loader2 size={16} className="spinner" /> Saving...</> : <><ShieldCheck size={16} /> Save Result</>}
-              </button>
-              <Link to="/assessment" className="btn btn-secondary">
-                Take Again
-              </Link>
-            </div>
+      {savedRecord ? (
+        <StatusAlert
+          variant="success"
+          title="Saved to History"
+          message="You can review or delete this survey record anytime."
+        >
+          <div style={{ marginTop: "0.45rem" }}>
+            <Link to="/history" className="btn btn-primary btn-sm">
+              <History size={15} aria-hidden="true" />
+              Open History
+            </Link>
           </div>
-        )}
-      </section>
+        </StatusAlert>
+      ) : (
+        <div className="consent-box">
+          <strong style={{ fontSize: "0.96rem" }}>Save this survey result?</strong>
+          <label className="consent-checkbox">
+            <input
+              type="checkbox"
+              checked={consentChecked}
+              onChange={(e) => setConsentChecked(e.target.checked)}
+            />
+            <span>
+              I understand this comparison is informational only and consent to saving these responses to my history.
+            </span>
+          </label>
+          {saveError && <StatusAlert variant="error" message={saveError} />}
+          <div style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-success"
+              disabled={!consentChecked || saving}
+              onClick={handleSave}
+            >
+              {saving ? (
+                <><Loader2 size={16} className="spinner" /> Saving...</>
+              ) : (
+                <><ShieldCheck size={16} /> Save Result</>
+              )}
+            </button>
+            <Link to="/assessment" className="btn btn-secondary">Take Again</Link>
+          </div>
+        </div>
+      )}
 
-      <section className="card">
+      <div className="card-inner">
         <button
           type="button"
           className="btn btn-ghost"
           style={{ width: "100%", justifyContent: "space-between", padding: "0.2rem 0" }}
           onClick={() => setShowAnswers((prev) => !prev)}
         >
-          <span style={{ fontWeight: 600, fontSize: "0.98rem", color: "var(--text)" }}>
+          <span style={{ fontWeight: 600, fontSize: "0.98rem", color: "var(--dark)" }}>
             Review Your Responses
           </span>
           {showAnswers ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
@@ -171,7 +164,7 @@ export default function ResultsPage({ latestResult, onRecordSaved }) {
             ))}
           </div>
         )}
-      </section>
-    </div>
+      </div>
+    </section>
   );
 }

@@ -51,7 +51,7 @@ export default function BreathingPage() {
       const data = await fetchBreathingSessions(10);
       setSessions(Array.isArray(data?.sessions) ? data.sessions : []);
     } catch {
-      // Optional section remains quiet if offline
+      // Quiet if offline
     }
   }, []);
 
@@ -78,13 +78,11 @@ export default function BreathingPage() {
       setElapsedSeconds((prev) => prev + 1);
       setSecondsLeft((prev) => {
         if (prev > 1) return prev - 1;
-
         const nextPhaseIdx = phaseIndex + 1;
         if (nextPhaseIdx < exercise.phases.length) {
           setPhaseIndex(nextPhaseIdx);
           return exercise.phases[nextPhaseIdx].seconds;
         }
-
         const nextCycle = cyclesCompleted + 1;
         setCyclesCompleted(nextCycle);
         setPhaseIndex(0);
@@ -115,10 +113,7 @@ export default function BreathingPage() {
     setSaving(true);
     setError("");
     try {
-      const duration = Math.max(
-        10,
-        elapsedSeconds || cyclesCompleted * getCycleSeconds(exercise)
-      );
+      const duration = Math.max(10, elapsedSeconds || cyclesCompleted * getCycleSeconds(exercise));
       await saveBreathingSession({
         consent: true,
         exerciseType: exercise.id,
@@ -139,7 +134,7 @@ export default function BreathingPage() {
     setDeletingId(id);
     try {
       await deleteBreathingSessionById(id);
-      setToast({ variant: "success", message: "Session removed." });
+      setToast({ variant: "success", message: "Session deleted." });
       await loadSessions();
     } catch (err) {
       setError(err.message || "Could not delete session.");
@@ -149,10 +144,10 @@ export default function BreathingPage() {
   }
 
   return (
-    <div className="page-stack">
+    <section className="card page-stack">
       <PageHeader
         title="Breathing Exercises"
-        description="Choose a calming rhythm and follow the gentle expanding circle to slow your breath."
+        description="Follow the circle. Breathe in as it grows, hold as it pauses, breathe out as it shrinks."
       />
 
       <div className="grid-3">
@@ -160,25 +155,25 @@ export default function BreathingPage() {
           <button
             key={item.id}
             type="button"
-            className={`card exercise-card${item.id === exerciseKey ? " active" : ""}`}
+            className={`exercise-card${item.id === exerciseKey ? " active" : ""}`}
             onClick={() => {
               setExerciseKey(item.id);
               resetSession(item.id);
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", width: "100%", alignItems: "center" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", width: "100%", alignItems: "center", gap: "0.5rem" }}>
               <strong>{item.name}</strong>
-              <span className="badge badge-lavender">{item.patternLabel}</span>
+              <span className="badge badge-primary">{item.patternLabel}</span>
             </div>
             <p>{item.description}</p>
           </button>
         ))}
       </div>
 
-      <section className="card card-elevated breathing-stage">
+      <div className="breathing-stage">
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem", justifyContent: "center", alignItems: "center" }}>
           <label className="chat-region">
-            Session length:
+            Length:
             <select
               value={targetCycles}
               onChange={(e) => {
@@ -195,32 +190,25 @@ export default function BreathingPage() {
             </select>
           </label>
           <span className="badge badge-neutral">
-            Cycle {Math.min(cyclesCompleted + (status === "completed" ? 0 : 1), targetCycles)} of {targetCycles}
+            Cycle {Math.min(cyclesCompleted + (status === "completed" ? 0 : 1), targetCycles)} / {targetCycles}
           </span>
-          <span className="badge badge-neutral">Timer: {elapsedSeconds}s</span>
+          <span className="badge badge-neutral">{elapsedSeconds}s</span>
         </div>
 
         <div className="breathing-circle-wrap">
-          <div className="breathing-halo" />
           <div
             className={`breathing-circle ${phaseClass}`}
-            style={{
-              transitionDuration: status === "running" ? `${currentPhase.seconds}s` : "0.6s",
-            }}
+            style={{ transitionDuration: status === "running" ? `${currentPhase.seconds}s` : "0.6s" }}
           >
             {status === "completed" ? (
               <div className="breathing-circle-inner">
                 <CheckCircle2 size={34} aria-hidden="true" />
-                <strong>Complete</strong>
+                <strong>Done</strong>
               </div>
             ) : (
               <div className="breathing-circle-inner">
                 <span className="breathing-phase-label">
-                  {status === "idle"
-                    ? "Ready"
-                    : status === "paused"
-                    ? "Paused"
-                    : currentPhase.label}
+                  {status === "idle" ? "Ready" : status === "paused" ? "Paused" : currentPhase.label}
                 </span>
                 <strong className="breathing-seconds">
                   {status === "idle" ? exercise.patternLabel : secondsLeft}
@@ -232,109 +220,98 @@ export default function BreathingPage() {
 
         <p style={{ maxWidth: "46ch", textAlign: "center", color: "var(--text-secondary)", fontSize: "0.96rem" }}>
           {status === "completed"
-            ? `Well done completing ${cyclesCompleted} cycles of ${exercise.name}. Take a moment to notice how you feel.`
+            ? `Well done completing ${cyclesCompleted} cycles of ${exercise.name}.`
             : status === "idle"
-            ? "Find a comfortable posture and press Start when you are ready."
+            ? "Find a comfortable posture and press Start when ready."
             : currentPhase.instruction}
         </p>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.7rem", justifyContent: "center" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem", justifyContent: "center" }}>
           {status === "idle" && (
-            <button type="button" className="btn btn-primary btn-lg" onClick={() => setStatus("running")}>
+            <button type="button" className="btn btn-success btn-lg" onClick={() => setStatus("running")}>
               <Play size={18} aria-hidden="true" />
-              Start
+              Start {exercise.name}
             </button>
           )}
           {status === "running" && (
-            <button type="button" className="btn btn-secondary btn-lg" onClick={() => setStatus("paused")}>
+            <button type="button" className="btn btn-primary btn-lg" onClick={() => setStatus("paused")}>
               <Pause size={18} aria-hidden="true" />
               Pause
             </button>
           )}
           {status === "paused" && (
-            <button type="button" className="btn btn-primary btn-lg" onClick={() => setStatus("running")}>
+            <button type="button" className="btn btn-success btn-lg" onClick={() => setStatus("running")}>
               <Play size={18} aria-hidden="true" />
               Resume
             </button>
           )}
-          <button type="button" className="btn btn-ghost btn-lg" onClick={() => resetSession(exerciseKey)}>
-            <RotateCcw size={17} aria-hidden="true" />
-            Reset
-          </button>
+          {status !== "idle" && (
+            <button type="button" className="btn btn-secondary btn-lg" onClick={() => resetSession(exerciseKey)}>
+              <RotateCcw size={17} aria-hidden="true" />
+              Reset
+            </button>
+          )}
         </div>
-      </section>
+      </div>
+
+      {error && <StatusAlert variant="error" message={error} />}
 
       {cyclesCompleted >= 1 && !savedFlag && (
-        <section className="card">
-          <div className="consent-box" style={{ background: "transparent", border: "none", padding: 0 }}>
-            <h2 style={{ fontSize: "1.08rem" }}>
-              Save completed session? ({cyclesCompleted} cycles · {Math.max(10, elapsedSeconds)}s)
-            </h2>
-            {error && <StatusAlert variant="error" message={error} />}
-            <label className="consent-checkbox">
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={(e) => setConsent(e.target.checked)}
-              />
-              <span>I consent to saving this session to my wellness history.</span>
-            </label>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              style={{ width: "fit-content" }}
-              disabled={!consent || saving}
-              onClick={handleSave}
-            >
+        <div className="consent-box">
+          <label className="consent-checkbox">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+            />
+            <span>I consent to saving this completed breathing session to my history.</span>
+          </label>
+          <div>
+            <button type="button" className="btn btn-success" disabled={!consent || saving} onClick={handleSave}>
               {saving ? (
                 <>
-                  <Loader2 size={15} className="spinner" aria-hidden="true" />
+                  <Loader2 size={16} className="spinner" aria-hidden="true" />
                   Saving...
                 </>
               ) : (
                 <>
-                  <ShieldCheck size={15} aria-hidden="true" />
+                  <ShieldCheck size={16} aria-hidden="true" />
                   Save Session
                 </>
               )}
             </button>
           </div>
-        </section>
+        </div>
       )}
 
       {sessions.length > 0 && (
-        <section>
+        <div>
           <div className="section-heading">
-            <h2>Recent Breathing Sessions ({sessions.length})</h2>
+            <h3>Session History ({sessions.length})</h3>
           </div>
           <div className="record-list">
-            {sessions.map((item) => {
-              const ex = BREATHING_EXERCISES[item.exercise_type];
-              return (
-                <article key={item.id} className="card">
-                  <div className="record-header">
-                    <div className="record-title-row">
-                      <strong>{ex ? ex.name : item.exercise_type}</strong>
-                      <span className="badge badge-mint">{item.cycles_completed} cycles</span>
-                      <span className="badge badge-neutral">{item.duration_seconds}s</span>
-                      <span className="record-meta" style={{ marginTop: 0 }}>
-                        {formatTimestamp(item.created_at)}
-                      </span>
+            {sessions.map((s) => (
+              <div key={s.id} className="journal-entry">
+                <div className="record-header">
+                  <div>
+                    <strong>{BREATHING_EXERCISES[s.exercise_type]?.name || s.exercise_type}</strong>
+                    <div className="record-meta">
+                      {s.cycles_completed} cycles · {s.duration_seconds}s · {formatTimestamp(s.created_at)}
                     </div>
-                    <ConfirmDeleteButton
-                      onConfirm={() => handleDelete(item.id)}
-                      loading={deletingId === item.id}
-                      itemName="this breathing session"
-                    />
                   </div>
-                </article>
-              );
-            })}
+                  <ConfirmDeleteButton
+                    onConfirm={() => handleDelete(s.id)}
+                    loading={deletingId === s.id}
+                    itemName="breathing session"
+                  />
+                </div>
+              </div>
+            ))}
           </div>
-        </section>
+        </div>
       )}
 
       <NotificationToast toast={toast} onDismiss={() => setToast(null)} />
-    </div>
+    </section>
   );
 }

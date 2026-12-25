@@ -61,9 +61,7 @@ export default function JournalPage() {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      loadEntries(search, emotionFilter);
-    }, 180);
+    const timer = setTimeout(() => loadEntries(search, emotionFilter), 180);
     return () => clearTimeout(timer);
   }, [search, emotionFilter, loadEntries]);
 
@@ -90,7 +88,7 @@ export default function JournalPage() {
     setError("");
 
     if (!title.trim()) {
-      setError("Please add a short title for your reflection.");
+      setError("Please add a short title for your entry.");
       return;
     }
     if (!content.trim()) {
@@ -109,7 +107,7 @@ export default function JournalPage() {
         setToast({ variant: "success", message: "Journal entry updated." });
       } else {
         await createJournalEntry({ consent: true, title, content, emotions });
-        setToast({ variant: "success", message: "Journal entry saved privately." });
+        setToast({ variant: "success", message: "Journal entry saved." });
       }
       resetForm();
       await loadEntries(search, emotionFilter);
@@ -135,12 +133,12 @@ export default function JournalPage() {
   }
 
   return (
-    <div className="page-stack">
+    <section className="card page-stack">
       <PageHeader
-        title="Journal"
-        description="A calm, distraction-free space for private thoughts and daily reflections."
+        title="Mental Health Journal"
+        description="Write down your thoughts and reflections in a private space."
         actions={
-          <span className="badge badge-mint">
+          <span className="badge badge-success">
             <Lock size={13} aria-hidden="true" />
             Private · Never sent to AI
           </span>
@@ -149,21 +147,19 @@ export default function JournalPage() {
 
       {error && <StatusAlert variant="error" message={error} />}
 
-      <form className="card card-elevated form-stack" onSubmit={handleSubmit} noValidate>
-        <div className="section-heading" style={{ marginBottom: 0 }}>
-          <h2>{editingId ? "Edit Reflection" : "New Reflection"}</h2>
-          {editingId && (
+      <form className="form-stack" onSubmit={handleSubmit} noValidate>
+        {editingId && (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span className="badge badge-primary">Editing entry</span>
             <button type="button" className="btn btn-ghost btn-sm" onClick={resetForm}>
               <X size={15} aria-hidden="true" />
               Cancel
             </button>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="field-group">
-          <label className="field-label" htmlFor="journal-title">
-            Title
-          </label>
+          <label className="field-label" htmlFor="journal-title">Title</label>
           <input
             id="journal-title"
             type="text"
@@ -176,18 +172,16 @@ export default function JournalPage() {
         </div>
 
         <div className="field-group">
-          <label className="field-label" htmlFor="journal-content">
-            Reflection
-          </label>
+          <label className="field-label" htmlFor="journal-content">Today's Entry</label>
           <textarea
             id="journal-content"
             rows={5}
             maxLength={10000}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Write freely at your own pace..."
+            placeholder="How are you feeling? What's on your mind?"
             className="textarea-input"
-            style={{ minHeight: "150px" }}
+            style={{ minHeight: "140px" }}
           />
           <span className="field-helper">{content.length} / 10000</span>
         </div>
@@ -196,11 +190,7 @@ export default function JournalPage() {
           <span className="field-label" id="journal-emotions-lbl">
             Emotion Tags <span className="field-optional">(Optional)</span>
           </span>
-          <EmotionPicker
-            selected={emotions}
-            onChange={setEmotions}
-            labelId="journal-emotions-lbl"
-          />
+          <EmotionPicker selected={emotions} onChange={setEmotions} labelId="journal-emotions-lbl" />
         </div>
 
         <div className="consent-box">
@@ -211,12 +201,11 @@ export default function JournalPage() {
               onChange={(e) => setConsent(e.target.checked)}
             />
             <span>
-              I consent to {editingId ? "updating" : "saving"} this entry in my private
-              journal.
+              I consent to {editingId ? "updating" : "saving"} this entry in my private journal.
             </span>
           </label>
           <div>
-            <button type="submit" className="btn btn-primary" disabled={submitting || !consent}>
+            <button type="submit" className="btn btn-success" disabled={submitting || !consent}>
               {submitting ? (
                 <>
                   <Loader2 size={16} className="spinner" aria-hidden="true" />
@@ -233,7 +222,11 @@ export default function JournalPage() {
         </div>
       </form>
 
-      <section className="page-stack" style={{ gap: "1rem" }}>
+      <div className="page-stack" style={{ gap: "0.9rem" }}>
+        <div className="section-heading" style={{ marginBottom: 0 }}>
+          <h3>Past Entries ({entries.length})</h3>
+        </div>
+
         <div className="filter-row">
           <div className="search-wrap">
             <Search size={16} aria-hidden="true" />
@@ -250,93 +243,67 @@ export default function JournalPage() {
             value={emotionFilter}
             onChange={(e) => setEmotionFilter(e.target.value)}
             className="select-input"
-            style={{ width: "auto", minWidth: "180px" }}
+            style={{ width: "auto", minWidth: "160px" }}
             aria-label="Filter by emotion"
           >
             <option value="">All emotions</option>
             {EMOTION_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                {opt.label}
-              </option>
+              <option key={opt.id} value={opt.id}>{opt.label}</option>
             ))}
           </select>
         </div>
 
         {loading ? (
-          <div className="record-list">
-            <SkeletonCard lines={3} />
-            <SkeletonCard lines={3} />
-          </div>
+          <div className="record-list"><SkeletonCard lines={3} /></div>
         ) : entries.length === 0 ? (
           <EmptyState
             icon={BookOpen}
-            title={search || emotionFilter ? "No matching entries" : "Your journal is empty"}
-            description={
-              search || emotionFilter
-                ? "Try clearing your search or selecting another emotion tag."
-                : "Write your first reflection above whenever you feel ready."
-            }
+            title="No journal entries yet"
+            description="Write your first reflection above to start building your private journal."
           />
         ) : (
           <div className="record-list">
-            {entries.map((entry) => {
-              const wasEdited = entry.updated_at && entry.updated_at !== entry.created_at;
-              return (
-                <article key={entry.id} className="card">
-                  <div className="record-header">
-                    <div>
-                      <h3 style={{ fontSize: "1.08rem" }}>{entry.title}</h3>
-                      <span className="record-meta">
-                        <Calendar size={13} aria-hidden="true" />
-                        {formatTimestamp(entry.created_at)}
-                        {wasEdited ? ` · Edited ${formatTimestamp(entry.updated_at)}` : ""}
-                      </span>
-                    </div>
-                    <div className="record-actions">
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => startEdit(entry)}
-                      >
-                        <Pencil size={14} aria-hidden="true" />
-                        Edit
-                      </button>
-                      <ConfirmDeleteButton
-                        onConfirm={() => handleDelete(entry.id)}
-                        loading={deletingId === entry.id}
-                        itemName={`journal entry "${entry.title}"`}
-                      />
-                    </div>
+            {entries.map((entry) => (
+              <article key={entry.id} className="journal-entry">
+                <div className="record-header">
+                  <div>
+                    <h4 style={{ fontSize: "1.03rem", marginBottom: "0.2rem" }}>{entry.title}</h4>
+                    <span className="record-meta" style={{ marginTop: 0 }}>
+                      <Calendar size={13} aria-hidden="true" />
+                      {formatTimestamp(entry.updated_at || entry.created_at)}
+                    </span>
                   </div>
-                  {entry.emotions?.length > 0 && (
-                    <div className="tag-row">
-                      {entry.emotions.map((tag) => (
-                        <span key={tag} className="badge badge-lavender">
-                          {EMOTION_LABEL_MAP[tag] || tag}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <p
-                    style={{
-                      marginTop: "0.8rem",
-                      whiteSpace: "pre-wrap",
-                      wordBreak: "break-word",
-                      color: "var(--text-secondary)",
-                      fontSize: "0.93rem",
-                      lineHeight: 1.65,
-                    }}
-                  >
-                    {entry.content}
-                  </p>
-                </article>
-              );
-            })}
+                  <div className="record-actions">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => startEdit(entry)}>
+                      <Pencil size={13} aria-hidden="true" />
+                      Edit
+                    </button>
+                    <ConfirmDeleteButton
+                      onConfirm={() => handleDelete(entry.id)}
+                      loading={deletingId === entry.id}
+                      itemName={`journal entry "${entry.title}"`}
+                    />
+                  </div>
+                </div>
+                <p style={{ marginTop: "0.6rem", fontSize: "0.94rem", color: "var(--dark)", whiteSpace: "pre-wrap" }}>
+                  {entry.content}
+                </p>
+                {Array.isArray(entry.emotions) && entry.emotions.length > 0 && (
+                  <div className="tag-row">
+                    {entry.emotions.map((tag) => (
+                      <span key={tag} className="badge badge-neutral">
+                        {EMOTION_LABEL_MAP[tag] || tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </article>
+            ))}
           </div>
         )}
-      </section>
+      </div>
 
       <NotificationToast toast={toast} onDismiss={() => setToast(null)} />
-    </div>
+    </section>
   );
 }

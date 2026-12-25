@@ -1,12 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Loader2,
-  RotateCcw,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Loader2, RotateCcw } from "lucide-react";
 import {
   ASSESSMENT_STEPS,
   buildPredictionPayload,
@@ -109,23 +103,20 @@ export default function AssessmentPage({ onPredictionComplete }) {
       onPredictionComplete({ prediction, assessmentData: payload });
       navigate("/results");
     } catch (err) {
-      setApiError(
-        err.message || "Could not complete the survey right now. Please try again."
-      );
+      setApiError(err.message || "Could not complete the survey right now. Please try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="assessment-wrap">
+    <form className="card page-stack" onSubmit={handleSubmit} noValidate>
       <PageHeader
-        badge={<span className="badge badge-neutral">Optional Survey</span>}
         title="Workplace Wellness Survey"
-        description="Explore historical workplace mental health patterns separately from clinical PHQ-9 and GAD-7 check-ins."
+        description="Explore historical workplace mental health patterns separately from PHQ-9 and GAD-7 check-ins."
         actions={
-          <Link to="/model-info" className="btn btn-ghost btn-sm">
-            Methodology
+          <Link to="/model-info" className="btn btn-secondary btn-sm">
+            Model Info
           </Link>
         }
       />
@@ -159,149 +150,136 @@ export default function AssessmentPage({ onPredictionComplete }) {
 
       {apiError && <StatusAlert variant="error" message={apiError} />}
 
-      <form className="card card-elevated form-stack" onSubmit={handleSubmit} noValidate>
-        <div>
-          <h2 style={{ fontSize: "1.2rem" }}>{currentStep.title}</h2>
-          <p style={{ fontSize: "0.89rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
-            {currentStep.description}
-          </p>
-        </div>
+      <div>
+        <h3 style={{ fontSize: "1.15rem", marginBottom: "0.2rem" }}>{currentStep.title}</h3>
+        <p className="field-helper">{currentStep.description}</p>
+      </div>
 
-        <div className="form-stack">
-          {currentStep.fields.map((field) => {
-            const value = values[field.name];
-            const errorMsg = errors[field.name];
-            const inputId = `field-${field.name}`;
+      <div className="form-stack">
+        {currentStep.fields.map((field) => {
+          const value = values[field.name];
+          const errorMsg = errors[field.name];
+          const inputId = `field-${field.name}`;
 
-            return (
-              <div
-                className="field-group"
-                key={field.name}
-                style={{ paddingBottom: "1.1rem", borderBottom: "1px solid var(--border)" }}
-              >
-                {field.type === "radio" ? (
-                  <span className="field-label" id={inputId}>
-                    {field.label}
-                    {!field.required && <span className="field-optional">(Optional)</span>}
-                  </span>
-                ) : (
-                  <label className="field-label" htmlFor={inputId}>
-                    {field.label}
-                    {!field.required && <span className="field-optional">(Optional)</span>}
-                  </label>
-                )}
+          return (
+            <div className="question" key={field.name}>
+              {field.type === "radio" ? (
+                <h3 id={inputId}>
+                  {field.label}
+                  {!field.required && <span className="field-optional">(Optional)</span>}
+                </h3>
+              ) : (
+                <label className="field-label" htmlFor={inputId} style={{ display: "block", marginBottom: "0.65rem" }}>
+                  {field.label}
+                  {!field.required && <span className="field-optional">(Optional)</span>}
+                </label>
+              )}
 
-                {field.type === "number" && (
-                  <input
-                    id={inputId}
-                    type="number"
-                    min={field.min}
-                    max={field.max}
-                    step={1}
-                    placeholder={field.placeholder}
-                    value={value}
-                    onChange={(e) => handleChange(field.name, e.target.value)}
-                    className={`text-input${errorMsg ? " input-invalid" : ""}`}
-                    style={{ maxWidth: "220px" }}
-                  />
-                )}
+              {field.type === "number" && (
+                <input
+                  id={inputId}
+                  type="number"
+                  min={field.min}
+                  max={field.max}
+                  step={1}
+                  placeholder={field.placeholder}
+                  value={value}
+                  onChange={(e) => handleChange(field.name, e.target.value)}
+                  className={`text-input${errorMsg ? " input-invalid" : ""}`}
+                  style={{ maxWidth: "220px" }}
+                />
+              )}
 
-                {field.type === "select" && (
-                  <select
-                    id={inputId}
-                    value={value}
-                    onChange={(e) => handleChange(field.name, e.target.value)}
-                    className={`select-input${errorMsg ? " input-invalid" : ""}`}
-                    style={{ maxWidth: "340px" }}
-                  >
-                    <option value="">
-                      {field.allowSkip ? field.skipLabel || "Leave blank" : "Select an option..."}
-                    </option>
-                    {field.options.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                )}
+              {field.type === "select" && (
+                <select
+                  id={inputId}
+                  value={value}
+                  onChange={(e) => handleChange(field.name, e.target.value)}
+                  className={`select-input${errorMsg ? " input-invalid" : ""}`}
+                  style={{ maxWidth: "340px" }}
+                >
+                  <option value="">
+                    {field.allowSkip ? field.skipLabel || "Leave blank" : "Select an option..."}
+                  </option>
+                  {field.options.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              )}
 
-                {field.type === "radio" && (
-                  <div className="option-grid" role="radiogroup" aria-labelledby={inputId}>
-                    {field.options.map((opt) => {
-                      const selected = value === opt.value;
-                      return (
-                        <label
-                          key={opt.value}
-                          className={`option-pill${selected ? " selected" : ""}`}
-                        >
-                          <input
-                            type="radio"
-                            name={field.name}
-                            value={opt.value}
-                            checked={selected}
-                            onChange={() => handleChange(field.name, opt.value)}
-                          />
-                          {opt.label}
-                        </label>
-                      );
-                    })}
-                    {field.allowSkip && (
-                      <label className={`option-pill${value === "" ? " selected" : ""}`}>
+              {field.type === "radio" && (
+                <div className="option-grid" role="radiogroup" aria-labelledby={inputId}>
+                  {field.options.map((opt) => {
+                    const selected = value === opt.value;
+                    return (
+                      <label key={opt.value} className={`option-pill${selected ? " selected" : ""}`}>
                         <input
                           type="radio"
                           name={field.name}
-                          value=""
-                          checked={value === ""}
-                          onChange={() => handleChange(field.name, "")}
+                          value={opt.value}
+                          checked={selected}
+                          onChange={() => handleChange(field.name, opt.value)}
                         />
-                        {field.skipLabel || "Skip"}
+                        {opt.label}
                       </label>
-                    )}
-                  </div>
-                )}
+                    );
+                  })}
+                  {field.allowSkip && (
+                    <label className={`option-pill${value === "" ? " selected" : ""}`}>
+                      <input
+                        type="radio"
+                        name={field.name}
+                        value=""
+                        checked={value === ""}
+                        onChange={() => handleChange(field.name, "")}
+                      />
+                      {field.skipLabel || "Skip"}
+                    </label>
+                  )}
+                </div>
+              )}
 
-                {field.helper && <span className="field-helper">{field.helper}</span>}
-                {errorMsg && <span className="field-error" role="alert">{errorMsg}</span>}
-              </div>
-            );
-          })}
-        </div>
+              {field.helper && <p className="field-helper" style={{ marginTop: "0.45rem" }}>{field.helper}</p>}
+              {errorMsg && <p className="field-error" role="alert" style={{ marginTop: "0.4rem" }}>{errorMsg}</p>}
+            </div>
+          );
+        })}
+      </div>
 
-        <div className="stage-nav">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={handleReset} disabled={submitting}>
-            <RotateCcw size={15} aria-hidden="true" />
-            Reset
-          </button>
-          <div style={{ display: "flex", gap: "0.6rem" }}>
-            {stepIndex > 0 && (
-              <button type="button" className="btn btn-secondary" onClick={handleBack} disabled={submitting}>
-                <ArrowLeft size={16} aria-hidden="true" />
-                Back
-              </button>
-            )}
-            {isLastStep ? (
-              <button type="submit" className="btn btn-primary" disabled={submitting}>
-                {submitting ? (
-                  <>
-                    <Loader2 size={16} className="spinner" aria-hidden="true" />
-                    Processing...
-                  </>
-                ) : (
-                  <>
-                    View Results
-                    <ArrowRight size={16} aria-hidden="true" />
-                  </>
-                )}
-              </button>
-            ) : (
-              <button type="submit" className="btn btn-primary">
-                Continue
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
-            )}
-          </div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", paddingTop: "0.75rem", borderTop: "1px solid var(--border)" }}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={handleReset} disabled={submitting}>
+          <RotateCcw size={15} aria-hidden="true" />
+          Reset
+        </button>
+        <div style={{ display: "flex", gap: "0.6rem" }}>
+          {stepIndex > 0 && (
+            <button type="button" className="btn btn-secondary" onClick={handleBack} disabled={submitting}>
+              <ArrowLeft size={16} aria-hidden="true" />
+              Back
+            </button>
+          )}
+          {isLastStep ? (
+            <button type="submit" className="btn btn-success" disabled={submitting}>
+              {submitting ? (
+                <>
+                  <Loader2 size={16} className="spinner" aria-hidden="true" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  View Results
+                  <ArrowRight size={16} aria-hidden="true" />
+                </>
+              )}
+            </button>
+          ) : (
+            <button type="submit" className="btn btn-primary">
+              Continue
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          )}
         </div>
-      </form>
-    </div>
+      </div>
+    </form>
   );
 }

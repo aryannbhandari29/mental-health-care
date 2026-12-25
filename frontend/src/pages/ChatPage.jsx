@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Bot,
-  Globe,
-  MessageCircleHeart,
-  Send,
-  User,
-} from "lucide-react";
+import { Bot, Globe, MessageCircleHeart, Send, User } from "lucide-react";
 import { fetchChatStatus, sendChatMessage } from "../services/api";
 import ConfirmDeleteButton from "../components/ConfirmDeleteButton";
 import PageHeader from "../components/PageHeader";
@@ -35,10 +29,7 @@ export default function ChatPage() {
   const [location, setLocation] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [chatStatus, setChatStatus] = useState({
-    checked: false,
-    configured: false,
-  });
+  const [chatStatus, setChatStatus] = useState({ checked: false, configured: false });
 
   const endRef = useRef(null);
   const inputRef = useRef(null);
@@ -54,9 +45,7 @@ export default function ChatPage() {
         if (!active) return;
         setChatStatus({ checked: true, configured: false });
       });
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -88,12 +77,7 @@ export default function ChatPage() {
     setSending(true);
 
     try {
-      const data = await sendChatMessage({
-        message: trimmed,
-        history: historyPayload,
-        location,
-      });
-
+      const data = await sendChatMessage({ message: trimmed, history: historyPayload, location });
       setMessages((prev) => [
         ...prev,
         {
@@ -101,15 +85,11 @@ export default function ChatPage() {
           role: "assistant",
           content: data.reply,
           safetyFlagged: Boolean(data.safety_flagged),
-          safetyResources: Array.isArray(data.safety_resources)
-            ? data.safety_resources
-            : [],
+          safetyResources: Array.isArray(data.safety_resources) ? data.safety_resources : [],
         },
       ]);
     } catch (err) {
-      setError(
-        err.message || "Unable to get a response right now. Please try again."
-      );
+      setError(err.message || "Unable to get a response right now. Please try again.");
     } finally {
       setSending(false);
       inputRef.current?.focus();
@@ -131,13 +111,13 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="page-stack">
+    <section className="card page-stack">
       <PageHeader
-        title="AI Support"
-        description="A calm, supportive space to talk through stress, emotions, and everyday coping strategies. Responses are AI-generated and not a substitute for professional care."
+        title="AI Mental Health Support"
+        description="A calm space to talk through stress, emotions, and everyday coping strategies. Responses are AI-generated, not professional care."
         actions={
           chatStatus.checked && (
-            <span className={`badge ${chatStatus.configured ? "badge-mint" : "badge-peach"}`}>
+            <span className={`badge ${chatStatus.configured ? "badge-success" : "badge-warning"}`}>
               {chatStatus.configured ? "Assistant Ready" : "Setup Needed"}
             </span>
           )
@@ -148,11 +128,11 @@ export default function ChatPage() {
         <StatusAlert
           variant="warm"
           title="AI assistant is not connected yet"
-          message="Live replies require configuring your Gemini API key in the backend environment. Crisis safety guidance remains active immediately."
+          message="Configure your Gemini API key in the backend environment for live replies. Crisis safety guidance remains active immediately."
         />
       )}
 
-      <section className="card chat-shell">
+      <div className="chat-shell">
         <div className="chat-header-bar">
           <div className="chat-region">
             <Globe size={15} aria-hidden="true" />
@@ -163,13 +143,10 @@ export default function ChatPage() {
               onChange={(e) => setLocation(e.target.value)}
             >
               {LOCATION_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
           </div>
-
           <ConfirmDeleteButton
             onConfirm={handleClear}
             disabled={messages.length === 0 && !error}
@@ -182,13 +159,12 @@ export default function ChatPage() {
         <div className="chat-stream" role="log" aria-live="polite">
           {messages.length === 0 ? (
             <div className="chat-welcome">
-              <span className="icon-chip lg" aria-hidden="true">
-                <MessageCircleHeart size={26} />
+              <span className="icon-chip" style={{ width: 48, height: 48, borderRadius: 16 }} aria-hidden="true">
+                <MessageCircleHeart size={24} />
               </span>
-              <h2 style={{ fontSize: "1.25rem" }}>How are you feeling today?</h2>
-              <p style={{ color: "var(--text-secondary)", fontSize: "0.92rem" }}>
-                Share whatever is on your mind or choose a starter below. This
-                conversation stays only in your current session.
+              <h3 style={{ fontSize: "1.2rem" }}>How are you feeling today?</h3>
+              <p style={{ color: "var(--text-secondary)", fontSize: "0.93rem" }}>
+                Share what's on your mind or pick a prompt below. Conversations stay in this session only.
               </p>
               <div className="starter-grid">
                 {SUGGESTED_PROMPTS.map((prompt) => (
@@ -213,11 +189,7 @@ export default function ChatPage() {
                     {isUser ? <User size={15} /> : <Bot size={15} />}
                   </div>
                   <div className="chat-bubble-col">
-                    <div
-                      className={`chat-bubble ${isUser ? "user" : "assistant"}${
-                        msg.safetyFlagged ? " safety" : ""
-                      }`}
-                    >
+                    <div className={`chat-bubble ${isUser ? "user" : "assistant"}${msg.safetyFlagged ? " safety" : ""}`}>
                       <p className="chat-text">{msg.content}</p>
                     </div>
                     {!isUser && (
@@ -242,9 +214,7 @@ export default function ChatPage() {
 
           {sending && (
             <div className="chat-msg assistant" role="status" aria-label="Assistant is responding">
-              <div className="chat-avatar assistant" aria-hidden="true">
-                <Bot size={15} />
-              </div>
+              <div className="chat-avatar assistant" aria-hidden="true"><Bot size={15} /></div>
               <div className="chat-bubble assistant typing-bubble">
                 <span className="typing-dot" />
                 <span className="typing-dot" />
@@ -257,7 +227,7 @@ export default function ChatPage() {
         </div>
 
         {error && (
-          <div style={{ padding: "0 1.25rem 0.65rem", background: "var(--surface)" }}>
+          <div style={{ padding: "0 1.1rem 0.65rem" }}>
             <StatusAlert variant="error" message={error} />
           </div>
         )}
@@ -277,14 +247,14 @@ export default function ChatPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Write a message... (Enter to send, Shift+Enter for new line)"
+              placeholder="Type your message... (Enter to send)"
               className="chat-textarea"
               aria-label="Message to AI Support"
               disabled={sending}
             />
             <button
               type="submit"
-              className="btn btn-primary"
+              className="btn btn-success"
               disabled={!input.trim() || sending}
               aria-label="Send message"
             >
@@ -293,10 +263,10 @@ export default function ChatPage() {
             </button>
           </div>
           <span className="field-helper">
-            {input.length}/{MAX_MESSAGE_LENGTH} · Not for emergencies or clinical diagnosis · Journals &amp; assessments are never shared here
+            {input.length}/{MAX_MESSAGE_LENGTH} · Not for emergencies · Journal &amp; assessments are never shared here
           </span>
         </form>
-      </section>
-    </div>
+      </div>
+    </section>
   );
 }

@@ -108,10 +108,10 @@ export default function HistoryPage() {
   }
 
   return (
-    <div className="page-stack">
+    <section className="card page-stack">
       <PageHeader
         title="History & Progress"
-        description="Review or remove any assessment, mood entry, journal note, or breathing session you chose to save."
+        description="Review or delete any assessment, mood entry, journal note, or breathing session you saved."
         actions={
           <button type="button" className="btn btn-secondary btn-sm" onClick={loadAll} disabled={loading}>
             <RefreshCw size={14} className={loading ? "spinner" : ""} aria-hidden="true" />
@@ -153,7 +153,7 @@ export default function HistoryPage() {
           <EmptyState
             icon={History}
             title="No saved assessments yet"
-            description="Complete a PHQ-9 or GAD-7 check-in and opt in to save it to your progress timeline."
+            description="Complete a PHQ-9 or GAD-7 screening and choose to save it here."
             actions={
               <>
                 <Link to="/phq-9" className="btn btn-primary btn-sm">Start PHQ-9</Link>
@@ -169,12 +169,12 @@ export default function HistoryPage() {
               const def = SCREENING_DEFINITIONS[record.screening_type];
               const pct = record.max_score > 0 ? Math.round((record.total_score / record.max_score) * 100) : 0;
               return (
-                <article key={key} className="card">
+                <article key={key} className="record-card">
                   <div className="record-header">
                     <div>
                       <div className="record-title-row">
                         <strong>{record.name}</strong>
-                        <span className="badge badge-lavender">{record.total_score} / {record.max_score}</span>
+                        <span className="badge badge-primary">{record.total_score} / {record.max_score}</span>
                         <span className={`badge ${record.safety_flagged ? "badge-danger" : "badge-neutral"}`}>
                           {record.severity}
                         </span>
@@ -205,23 +205,18 @@ export default function HistoryPage() {
                       />
                     </div>
                   </div>
-                  <div className="progress-track" style={{ marginTop: "0.85rem" }}>
-                    <div
-                      className={`progress-fill ${record.safety_flagged ? "danger" : ""}`}
-                      style={{ width: `${pct}%` }}
-                    />
+                  <div className="progress-track" style={{ marginTop: "0.75rem" }}>
+                    <div className={`progress-fill ${record.safety_flagged ? "danger" : ""}`} style={{ width: `${pct}%` }} />
                   </div>
                   {expanded && (
-                    <div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+                    <div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.85rem" }}>
                       {record.safety_flagged && (
                         <SafetySupportCard urgent resources={record.safety_resources} />
                       )}
                       <div className="answers-grid" style={{ marginTop: 0 }}>
                         {(record.answers || []).map((val, idx) => (
                           <div key={idx} className="answer-item">
-                            <span className="answer-q">
-                              {idx + 1}. {def?.questions[idx] || `Question ${idx + 1}`}
-                            </span>
+                            <span className="answer-q">{idx + 1}. {def?.questions[idx] || `Question ${idx + 1}`}</span>
                             <span className="answer-a">{getOptionText(val)}</span>
                           </div>
                         ))}
@@ -238,23 +233,23 @@ export default function HistoryPage() {
           <EmptyState
             icon={History}
             title="No mood entries yet"
-            description="Your daily mood logs will appear here once saved."
+            description="Your saved mood check-ins will appear here."
             actions={<Link to="/mood" className="btn btn-primary btn-sm">Open Mood Tracker</Link>}
           />
         ) : (
           <div className="record-list">
             {moods.map((m) => (
-              <article key={m.id} className="card">
+              <article key={m.id} className="journal-entry">
                 <div className="record-header">
                   <div>
                     <div className="record-title-row">
-                      <span className="badge badge-lavender">{m.mood_score}/10 · {MOOD_SCALE_LABELS[m.mood_score]}</span>
+                      <span className="badge badge-primary">{m.mood_score}/10 · {MOOD_SCALE_LABELS[m.mood_score]}</span>
                       <span className="record-meta" style={{ marginTop: 0 }}>{m.entry_date}</span>
                     </div>
                     <div className="tag-row">
                       {m.emotions.map((t) => <span key={t} className="badge badge-neutral">{EMOTION_LABEL_MAP[t] || t}</span>)}
                     </div>
-                    {m.note && <p style={{ marginTop: "0.55rem", fontSize: "0.9rem", color: "var(--text-secondary)" }}>{m.note}</p>}
+                    {m.note && <p style={{ marginTop: "0.5rem", fontSize: "0.92rem", color: "var(--text-secondary)" }}>{m.note}</p>}
                   </div>
                   <ConfirmDeleteButton
                     onConfirm={() => removeItem(`mood-${m.id}`, () => deleteMoodEntryById(m.id), "Mood entry")}
@@ -277,10 +272,10 @@ export default function HistoryPage() {
         ) : (
           <div className="record-list">
             {journal.map((entry) => (
-              <article key={entry.id} className="card">
+              <article key={entry.id} className="journal-entry">
                 <div className="record-header">
                   <div>
-                    <h3 style={{ fontSize: "1.02rem" }}>{entry.title}</h3>
+                    <h4 style={{ fontSize: "1.02rem" }}>{entry.title}</h4>
                     <span className="record-meta">{formatTimestamp(entry.created_at)}</span>
                   </div>
                   <ConfirmDeleteButton
@@ -289,7 +284,7 @@ export default function HistoryPage() {
                     itemName={`"${entry.title}"`}
                   />
                 </div>
-                <p style={{ marginTop: "0.65rem", fontSize: "0.9rem", color: "var(--text-secondary)", whiteSpace: "pre-wrap" }}>
+                <p style={{ marginTop: "0.55rem", fontSize: "0.92rem", color: "var(--dark)", whiteSpace: "pre-wrap" }}>
                   {entry.content}
                 </p>
               </article>
@@ -301,7 +296,7 @@ export default function HistoryPage() {
           <EmptyState
             icon={History}
             title="No saved breathing sessions yet"
-            description="Complete a guided breathing session to track your calm practice."
+            description="Complete a guided breathing session to track your practice."
             actions={<Link to="/breathing" className="btn btn-primary btn-sm">Start Breathing</Link>}
           />
         ) : (
@@ -309,11 +304,11 @@ export default function HistoryPage() {
             {breathing.map((item) => {
               const ex = BREATHING_EXERCISES[item.exercise_type];
               return (
-                <article key={item.id} className="card">
+                <article key={item.id} className="journal-entry">
                   <div className="record-header">
                     <div className="record-title-row">
                       <strong>{ex ? ex.name : item.exercise_type}</strong>
-                      <span className="badge badge-mint">{item.cycles_completed} cycles</span>
+                      <span className="badge badge-success">{item.cycles_completed} cycles</span>
                       <span className="badge badge-neutral">{item.duration_seconds}s</span>
                       <span className="record-meta" style={{ marginTop: 0 }}>{formatTimestamp(item.created_at)}</span>
                     </div>
@@ -332,7 +327,7 @@ export default function HistoryPage() {
         <EmptyState
           icon={History}
           title="No workplace survey records yet"
-          description="Optional workplace wellness survey results appear here only when you choose to save them."
+          description="Optional workplace survey results appear here only when you choose to save them."
           actions={
             <Link to="/assessment" className="btn btn-primary btn-sm">
               Take Survey <ArrowRight size={14} />
@@ -346,12 +341,12 @@ export default function HistoryPage() {
             const expanded = expandedKey === key;
             const probs = Object.entries(record.estimated_probabilities || {});
             return (
-              <article key={key} className="card">
+              <article key={key} className="record-card">
                 <div className="record-header">
                   <div>
                     <div className="record-title-row">
                       <strong>Workplace Survey</strong>
-                      <span className="badge badge-lavender">Result: {record.predicted_category}</span>
+                      <span className="badge badge-primary">Result: {record.predicted_category}</span>
                     </div>
                     <span className="record-meta">{formatTimestamp(record.created_at)}</span>
                   </div>
@@ -377,10 +372,7 @@ export default function HistoryPage() {
                             <span>{pct.toFixed(1)}%</span>
                           </div>
                           <div className="progress-track">
-                            <div
-                              className={`progress-fill ${label === "Yes" ? "" : "mint"}`}
-                              style={{ width: `${pct}%` }}
-                            />
+                            <div className={`progress-fill ${label === "Yes" ? "" : "success"}`} style={{ width: `${pct}%` }} />
                           </div>
                         </div>
                       );
@@ -404,6 +396,6 @@ export default function HistoryPage() {
       )}
 
       <NotificationToast toast={toast} onDismiss={() => setToast(null)} />
-    </div>
+    </section>
   );
 }

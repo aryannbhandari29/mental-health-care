@@ -4,7 +4,7 @@
 
 export function SkeletonCard({ lines = 3, showHeader = true }) {
   return (
-    <div className="card skeleton-card" aria-hidden="true">
+    <div className="skeleton-card" aria-hidden="true">
       {showHeader && (
         <div className="skeleton-row">
           <div className="skeleton skeleton-chip" />
@@ -25,13 +25,14 @@ export function SkeletonCard({ lines = 3, showHeader = true }) {
 
 export function PageSkeleton() {
   return (
-    <div className="page-skeleton" role="status" aria-live="polite" aria-label="Loading page">
+    <div className="card page-stack" role="status" aria-live="polite" aria-label="Loading page">
       <div className="skeleton skeleton-title" />
       <div className="skeleton skeleton-line medium" />
-      <div className="grid-3" style={{ marginTop: "1rem" }}>
-        <SkeletonCard lines={3} />
-        <SkeletonCard lines={3} />
-        <SkeletonCard lines={3} />
+      <div className="stats-grid" style={{ marginTop: "0.5rem" }}>
+        <SkeletonCard lines={2} showHeader={false} />
+        <SkeletonCard lines={2} showHeader={false} />
+        <SkeletonCard lines={2} showHeader={false} />
+        <SkeletonCard lines={2} showHeader={false} />
       </div>
     </div>
   );

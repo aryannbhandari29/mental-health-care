@@ -6,28 +6,12 @@ import {
   Brain,
   ClipboardCheck,
   MessageCircleHeart,
-  Minus,
-  RefreshCw,
   Smile,
-  Sparkles,
-  Sun,
-  TrendingDown,
-  TrendingUp,
   Wind,
 } from "lucide-react";
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
   BREATHING_EXERCISES,
   EMOTION_LABEL_MAP,
-  MOOD_SCALE_LABELS,
 } from "../config/wellnessConfig";
 import {
   fetchBreathingSessions,
@@ -36,8 +20,8 @@ import {
   fetchScreenings,
   fetchWellnessSummary,
 } from "../services/api";
-import { SkeletonCard } from "../components/SkeletonCard";
 import EmptyState from "../components/EmptyState";
+import { SkeletonCard } from "../components/SkeletonCard";
 import StatusAlert from "../components/StatusAlert";
 
 function getGreeting() {
@@ -55,18 +39,11 @@ function getTodayLabel() {
   });
 }
 
-function formatTimeAgo(isoString) {
-  if (!isoString) return "";
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
-function getTrendInfo(trend) {
-  if (trend === "improving") return { label: "Improving", Icon: TrendingUp, cls: "badge-mint" };
-  if (trend === "declining") return { label: "Trending lower", Icon: TrendingDown, cls: "badge-peach" };
-  if (trend === "steady") return { label: "Steady", Icon: Minus, cls: "badge-lavender" };
-  return { label: "Building trend", Icon: Minus, cls: "badge-neutral" };
+function formatShortDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 function buildRecentActivity({ moods, journal, breathing, screenings }) {
@@ -75,7 +52,7 @@ function buildRecentActivity({ moods, journal, breathing, screenings }) {
     items.push({
       id: `mood-${m.id}`,
       ts: m.created_at,
-      title: `Logged mood: ${m.mood_score}/10`,
+      title: `Mood logged: ${m.mood_score}/10`,
       detail: m.emotions.map((e) => EMOTION_LABEL_MAP[e] || e).join(", "),
       to: "/mood",
       Icon: Smile,
@@ -87,7 +64,7 @@ function buildRecentActivity({ moods, journal, breathing, screenings }) {
       id: `journal-${j.id}`,
       ts: j.updated_at || j.created_at,
       title: j.title,
-      detail: "Journal reflection",
+      detail: "Journal entry",
       to: "/journal",
       Icon: BookOpen,
       tone: "peach",
@@ -109,7 +86,7 @@ function buildRecentActivity({ moods, journal, breathing, screenings }) {
     items.push({
       id: `screening-${s.id}`,
       ts: s.created_at,
-      title: `${s.name} check-in: ${s.total_score}/${s.max_score}`,
+      title: `${s.name}: ${s.total_score}/${s.max_score}`,
       detail: s.severity,
       to: "/history",
       Icon: s.screening_type === "phq9" ? ClipboardCheck : Brain,
@@ -119,65 +96,44 @@ function buildRecentActivity({ moods, journal, breathing, screenings }) {
   return items.sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, 5);
 }
 
-const WELLNESS_SUGGESTIONS = [
-  {
-    title: "Take a 2-minute breathing pause",
-    text: "Try a few gentle rounds of Box Breathing between tasks to reset your focus.",
-    to: "/breathing",
-    Icon: Wind,
-    tone: "mint",
-  },
-  {
-    title: "Reflect on one moment today",
-    text: "A short journal note helps organize thoughts and release everyday stress.",
-    to: "/journal",
-    Icon: BookOpen,
-    tone: "peach",
-  },
-  {
-    title: "Check in with AI Support",
-    text: "Talk through what is on your mind or ask for a gentle grounding exercise.",
-    to: "/chat",
-    Icon: MessageCircleHeart,
-    tone: "",
-  },
+const QUICK_LINKS = [
+  { to: "/chat", label: "AI Support", sub: "Talk through what's on your mind", Icon: MessageCircleHeart },
+  { to: "/phq-9", label: "PHQ-9 Check-in", sub: "Two-week mood screening", Icon: ClipboardCheck },
+  { to: "/gad-7", label: "GAD-7 Check-in", sub: "Two-week anxiety screening", Icon: Brain },
+  { to: "/mood", label: "Log Mood", sub: "Track how you feel today", Icon: Smile },
+  { to: "/breathing", label: "Breathing", sub: "Take a calm minute", Icon: Wind },
+  { to: "/journal", label: "Journal", sub: "Write a private note", Icon: BookOpen },
 ];
 
 export default function HomePage({ latestScreenings }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [summary, setSummary] = useState(null);
-  const [recentScreenings, setRecentScreenings] = useState({ phq9: null, gad7: null });
-  const [activity, setActivity] = useState([]);
+  const [screenings, setScreenings] = useState([]);
+  const [recentActivity, setRecentActivity] = useState([]);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [sumRes, moodRes, journalRes, breathRes, screenRes] = await Promise.all([
+      const [sumRes, sRes, mRes, jRes, bRes] = await Promise.all([
         fetchWellnessSummary(),
+        fetchScreenings({ limit: 10 }),
         fetchMoodEntries("week"),
         fetchJournalEntries({ limit: 5 }),
         fetchBreathingSessions(5),
-        fetchScreenings({ limit: 10 }),
       ]);
-
-      const screenings = Array.isArray(screenRes?.screenings) ? screenRes.screenings : [];
-      setSummary(sumRes);
-      setRecentScreenings({
-        phq9: screenings.find((r) => r.screening_type === "phq9") || null,
-        gad7: screenings.find((r) => r.screening_type === "gad7") || null,
-      });
-      setActivity(
-        buildRecentActivity({
-          moods: Array.isArray(moodRes?.moods) ? moodRes.moods.slice(0, 5) : [],
-          journal: Array.isArray(journalRes?.entries) ? journalRes.entries : [],
-          breathing: Array.isArray(breathRes?.sessions) ? breathRes.sessions : [],
-          screenings,
-        })
+      const sList = Array.isArray(sRes?.screenings) ? sRes.screenings : [];
+      const mList = Array.isArray(mRes?.moods) ? mRes.moods : [];
+      const jList = Array.isArray(jRes?.entries) ? jRes.entries : [];
+      const bList = Array.isArray(bRes?.sessions) ? bRes.sessions : [];
+      setSummary(sumRes || null);
+      setScreenings(sList);
+      setRecentActivity(
+        buildRecentActivity({ moods: mList, journal: jList, breathing: bList, screenings: sList })
       );
     } catch (err) {
-      setError(err.message || "We could not refresh your wellness overview right now.");
+      setError(err.message || "Unable to load your dashboard right now.");
     } finally {
       setLoading(false);
     }
@@ -187,365 +143,155 @@ export default function HomePage({ latestScreenings }) {
     loadDashboard();
   }, [loadDashboard]);
 
-  const phq9 = latestScreenings?.phq9?.result || recentScreenings.phq9;
-  const gad7 = latestScreenings?.gad7?.result || recentScreenings.gad7;
-  const trend = getTrendInfo(summary?.mood_trend);
-  const TrendIcon = trend.Icon;
-  const activityTotal =
-    (summary?.weekly_mood_count || 0) +
-    (summary?.journal_this_week || 0) +
-    (summary?.breathing_sessions_this_week || 0);
+  const weeklyMoodCount = summary?.mood?.weekly_count || 0;
+  const weeklyJournalCount = summary?.journal?.weekly_count || 0;
+  const weeklyBreathingCount = summary?.breathing?.weekly_count || 0;
+  const avgMood = summary?.mood?.weekly_average;
+  const totalCheckIns = weeklyMoodCount + weeklyJournalCount + weeklyBreathingCount;
+  const weeklyGoalPct = Math.min(100, Math.round((totalCheckIns / 7) * 100));
+
+  const latestPhq =
+    screenings.find((s) => s.screening_type === "phq9") ||
+    latestScreenings?.phq9?.result ||
+    null;
+  const latestGad =
+    screenings.find((s) => s.screening_type === "gad7") ||
+    latestScreenings?.gad7?.result ||
+    null;
 
   return (
-    <div className="page-stack">
-      {/* Welcome Banner */}
-      <section className="welcome-banner">
-        <div className="welcome-copy">
-          <span className="welcome-date">{getTodayLabel()}</span>
-          <h1>{getGreeting()}, welcome back</h1>
-          <p>
-            Take a gentle moment to notice how you are feeling today. Small,
-            consistent check-ins help build lasting emotional clarity.
-          </p>
+    <section className="card page-stack">
+      <div className="page-header">
+        <div className="page-header-copy">
+          <h2>{getGreeting()}</h2>
+          <p>{getTodayLabel()} — Check in gently with yourself whenever you're ready.</p>
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem" }}>
-          <Link to="/mood" className="btn btn-primary btn-lg">
-            <Sun size={18} aria-hidden="true" />
-            Daily Check-In
-          </Link>
-          <Link to="/chat" className="btn btn-secondary btn-lg">
-            <MessageCircleHeart size={18} aria-hidden="true" />
-            AI Support
+        <div className="page-header-actions">
+          <Link to="/mood" className="btn btn-primary btn-sm">
+            Daily Check-in <ArrowRight size={15} aria-hidden="true" />
           </Link>
         </div>
-      </section>
-
-      {error && (
-        <StatusAlert variant="error" title="Could not load dashboard data" message={error}>
-          <div style={{ marginTop: "0.4rem" }}>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={loadDashboard}>
-              <RefreshCw size={14} aria-hidden="true" />
-              Try Again
-            </button>
-          </div>
-        </StatusAlert>
-      )}
-
-      {/* Wellness Overview Cards */}
-      <section aria-labelledby="overview-title">
-        <div className="section-heading">
-          <div>
-            <h2 id="overview-title">Wellness Overview</h2>
-            <p>Your latest saved check-ins and weekly rhythm</p>
-          </div>
-          <Link to="/reports" className="section-link">
-            View Reports <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-        </div>
-
-        {loading ? (
-          <div className="grid-4">
-            <SkeletonCard lines={2} />
-            <SkeletonCard lines={2} />
-            <SkeletonCard lines={2} />
-            <SkeletonCard lines={2} />
-          </div>
-        ) : (
-          <div className="grid-4">
-            <Link to="/mood" className="card metric-card card-lavender">
-              <div className="metric-card-top">
-                <span className="icon-chip" aria-hidden="true">
-                  <Smile size={19} />
-                </span>
-                <span className={`badge ${trend.cls}`}>
-                  <TrendIcon size={12} aria-hidden="true" />
-                  {trend.label}
-                </span>
-              </div>
-              <span className="metric-label">Current Mood</span>
-              {summary?.latest_mood ? (
-                <>
-                  <div className="metric-value">
-                    {summary.latest_mood.mood_score}
-                    <span> / 10</span>
-                  </div>
-                  <span className="metric-sub">
-                    {MOOD_SCALE_LABELS[summary.latest_mood.mood_score]} · {summary.latest_mood.entry_date}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <div className="metric-value">—</div>
-                  <span className="metric-sub">Log your first mood today</span>
-                </>
-              )}
-            </Link>
-
-            <Link to="/phq-9" className="card metric-card">
-              <div className="metric-card-top">
-                <span className="icon-chip mint" aria-hidden="true">
-                  <ClipboardCheck size={19} />
-                </span>
-                {phq9 && <span className="badge badge-neutral">PHQ-9</span>}
-              </div>
-              <span className="metric-label">Recent PHQ-9</span>
-              {phq9 ? (
-                <>
-                  <div className="metric-value">
-                    {phq9.total_score}
-                    <span> / {phq9.max_score}</span>
-                  </div>
-                  <span className="metric-sub">{phq9.severity}</span>
-                </>
-              ) : (
-                <>
-                  <div className="metric-value">—</div>
-                  <span className="metric-sub">No screening completed yet</span>
-                </>
-              )}
-            </Link>
-
-            <Link to="/gad-7" className="card metric-card">
-              <div className="metric-card-top">
-                <span className="icon-chip peach" aria-hidden="true">
-                  <Brain size={19} />
-                </span>
-                {gad7 && <span className="badge badge-neutral">GAD-7</span>}
-              </div>
-              <span className="metric-label">Recent GAD-7</span>
-              {gad7 ? (
-                <>
-                  <div className="metric-value">
-                    {gad7.total_score}
-                    <span> / {gad7.max_score}</span>
-                  </div>
-                  <span className="metric-sub">{gad7.severity}</span>
-                </>
-              ) : (
-                <>
-                  <div className="metric-value">—</div>
-                  <span className="metric-sub">No screening completed yet</span>
-                </>
-              )}
-            </Link>
-
-            <Link to="/reports" className="card metric-card card-mint">
-              <div className="metric-card-top">
-                <span className="icon-chip mint" aria-hidden="true">
-                  <Sparkles size={19} />
-                </span>
-                <span className="badge badge-mint">Last 7 days</span>
-              </div>
-              <span className="metric-label">Wellness Activities</span>
-              <div className="metric-value">
-                {activityTotal}
-                <span> logged</span>
-              </div>
-              <span className="metric-sub">
-                {summary?.breathing_minutes_this_week || 0} min breathing · {summary?.journal_this_week || 0} journal notes
-              </span>
-            </Link>
-          </div>
-        )}
-      </section>
-
-      {/* Quick Actions */}
-      <section aria-labelledby="actions-title">
-        <div className="section-heading">
-          <div>
-            <h2 id="actions-title">Quick Actions</h2>
-            <p>Jump straight into the support you need right now</p>
-          </div>
-        </div>
-
-        <div className="quick-actions-grid">
-          <Link to="/chat" className="quick-action-tile">
-            <span className="icon-chip" aria-hidden="true">
-              <MessageCircleHeart size={19} />
-            </span>
-            <strong>Talk to AI Support</strong>
-            <span>Calm, supportive guidance</span>
-          </Link>
-          <Link to="/phq-9" className="quick-action-tile">
-            <span className="icon-chip mint" aria-hidden="true">
-              <ClipboardCheck size={19} />
-            </span>
-            <strong>Complete an Assessment</strong>
-            <span>PHQ-9 or GAD-7 check-in</span>
-          </Link>
-          <Link to="/mood" className="quick-action-tile">
-            <span className="icon-chip peach" aria-hidden="true">
-              <Smile size={19} />
-            </span>
-            <strong>Record Today&apos;s Mood</strong>
-            <span>1–10 scale &amp; emotions</span>
-          </Link>
-          <Link to="/breathing" className="quick-action-tile">
-            <span className="icon-chip mint" aria-hidden="true">
-              <Wind size={19} />
-            </span>
-            <strong>Breathing Exercise</strong>
-            <span>Guided calm timer</span>
-          </Link>
-          <Link to="/journal" className="quick-action-tile">
-            <span className="icon-chip" aria-hidden="true">
-              <BookOpen size={19} />
-            </span>
-            <strong>Write a Journal Entry</strong>
-            <span>Private daily reflection</span>
-          </Link>
-        </div>
-      </section>
-
-      {/* Mood Chart + Suggestions Split */}
-      <div className="dashboard-split">
-        <section className="card">
-          <div className="section-heading">
-            <div>
-              <h2>Weekly Mood Trend</h2>
-              <p>
-                {summary?.weekly_mood_average !== null &&
-                summary?.weekly_mood_average !== undefined
-                  ? `7-day average: ${summary.weekly_mood_average} / 10`
-                  : "Track moods across the week to see your trend line"}
-              </p>
-            </div>
-            <Link to="/mood" className="section-link">
-              Mood Tracker <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-          </div>
-
-          {loading ? (
-            <SkeletonCard lines={4} showHeader={false} />
-          ) : summary?.mood_series_7d?.length > 0 ? (
-            <div className="chart-box">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={summary.mood_series_7d}
-                  margin={{ top: 10, right: 16, left: -10, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id="lavenderFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#8B7BE8" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#8B7BE8" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#ececf4" vertical={false} />
-                  <XAxis
-                    dataKey="date"
-                    tickFormatter={(v) => v.slice(5)}
-                    tick={{ fontSize: 12, fill: "#85899A" }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    domain={[1, 10]}
-                    ticks={[1, 4, 7, 10]}
-                    tick={{ fontSize: 12, fill: "#85899A" }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    formatter={(value) => [`${value} / 10`, "Average Mood"]}
-                    contentStyle={{
-                      borderRadius: "12px",
-                      border: "1px solid #e9eaf3",
-                      boxShadow: "0 10px 28px rgba(39,48,68,0.08)",
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="average"
-                    stroke="#8B7BE8"
-                    strokeWidth={3}
-                    fill="url(#lavenderFill)"
-                    dot={{ r: 4, fill: "#8B7BE8", strokeWidth: 2, stroke: "#fff" }}
-                    activeDot={{ r: 6, fill: "#7664DB" }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <EmptyState
-              icon={Smile}
-              title="No mood entries this week"
-              description="Log a quick mood check-in to start visualizing your weekly emotional trend."
-              actions={
-                <Link to="/mood" className="btn btn-primary btn-sm">
-                  Log Mood
-                </Link>
-              }
-            />
-          )}
-        </section>
-
-        <section className="card">
-          <div className="section-heading">
-            <div>
-              <h2>Wellness Suggestions</h2>
-              <p>Simple practices to support today</p>
-            </div>
-          </div>
-
-          <div className="suggestion-list">
-            {WELLNESS_SUGGESTIONS.map((item) => {
-              const Icon = item.Icon;
-              return (
-                <Link key={item.title} to={item.to} className="suggestion-item">
-                  <span className={`icon-chip${item.tone ? ` ${item.tone}` : ""}`} aria-hidden="true">
-                    <Icon size={18} />
-                  </span>
-                  <div>
-                    <strong>{item.title}</strong>
-                    <p>{item.text}</p>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
       </div>
 
-      {/* Recent Activity */}
-      <section className="card">
-        <div className="section-heading">
-          <div>
-            <h2>Recent Activity</h2>
-            <p>Your latest saved check-ins, reflections, and assessments</p>
-          </div>
-          <Link to="/history" className="section-link">
-            History &amp; Progress <ArrowRight size={14} aria-hidden="true" />
+      {error && <StatusAlert variant="error" message={error} />}
+
+      {loading ? (
+        <div className="stats-grid">
+          <SkeletonCard lines={2} showHeader={false} />
+          <SkeletonCard lines={2} showHeader={false} />
+          <SkeletonCard lines={2} showHeader={false} />
+          <SkeletonCard lines={2} showHeader={false} />
+        </div>
+      ) : (
+        <div className="stats-grid">
+          <Link to="/history" className="stat-card">
+            <div className="stat-number">{screenings.length}</div>
+            <div className="stat-label">Saved Screenings</div>
+            {latestPhq || latestGad ? (
+              <div className="stat-sub">
+                {latestPhq ? `PHQ-9: ${latestPhq.total_score}/27` : ""}
+                {latestPhq && latestGad ? " · " : ""}
+                {latestGad ? `GAD-7: ${latestGad.total_score}/21` : ""}
+              </div>
+            ) : null}
+          </Link>
+
+          <Link to="/mood" className="stat-card">
+            <div className="stat-number">
+              {avgMood !== null && avgMood !== undefined ? avgMood : "--"}
+              {avgMood !== null && avgMood !== undefined && <span> /10</span>}
+            </div>
+            <div className="stat-label">Avg Mood (7d)</div>
+            <div className="stat-sub">
+              {weeklyMoodCount > 0 ? `${weeklyMoodCount} check-ins` : "No logs yet"}
+            </div>
+          </Link>
+
+          <Link to="/journal" className="stat-card">
+            <div className="stat-number">{summary?.journal?.total_count || 0}</div>
+            <div className="stat-label">Journal Entries</div>
+            <div className="stat-sub">{weeklyJournalCount} this week</div>
+          </Link>
+
+          <Link to="/breathing" className="stat-card">
+            <div className="stat-number">{summary?.breathing?.total_sessions || 0}</div>
+            <div className="stat-label">Breathing Sessions</div>
+            <div className="stat-sub">{weeklyBreathingCount} this week</div>
           </Link>
         </div>
+      )}
 
-        {loading ? (
-          <SkeletonCard lines={3} showHeader={false} />
-        ) : activity.length === 0 ? (
+      <div className="progress-container">
+        <div className="section-heading" style={{ marginBottom: 0 }}>
+          <h3>Weekly Wellness Activity</h3>
+          <span className="field-helper">
+            {totalCheckIns} of 7 gentle check-ins logged this week
+          </span>
+        </div>
+        <div className="progress-bar" role="progressbar" aria-valuenow={weeklyGoalPct} aria-valuemin={0} aria-valuemax={100}>
+          <div className="progress-fill" style={{ width: `${weeklyGoalPct > 0 ? Math.max(weeklyGoalPct, 8) : 0}%` }}>
+            {weeklyGoalPct > 0 ? `${weeklyGoalPct}%` : ""}
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div className="section-heading">
+          <h3>Quick Actions</h3>
+        </div>
+        <div className="quick-links-grid">
+          {QUICK_LINKS.map((item) => {
+            const Icon = item.Icon;
+            return (
+              <Link key={item.to} to={item.to} className="quick-link-tile">
+                <span className="icon-chip" aria-hidden="true">
+                  <Icon size={18} />
+                </span>
+                <div>
+                  <strong>{item.label}</strong>
+                  <span>{item.sub}</span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+
+      <div>
+        <div className="section-heading">
+          <h3>Recent Activity</h3>
+          <Link to="/history" className="section-link">
+            View all <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+        {recentActivity.length === 0 ? (
           <EmptyState
-            icon={ClipboardCheck}
-            title="Your timeline is ready"
-            description="Complete a mood check-in, breathing exercise, journal note, or assessment to see your progress here."
+            icon={Smile}
+            title="No saved activity yet"
+            description="Records only appear here when you explicitly choose to save a screening, mood entry, journal note, or breathing session."
           />
         ) : (
-          <div className="activity-list">
-            {activity.map((item) => {
-              const Icon = item.Icon;
-              return (
-                <Link key={item.id} to={item.to} className="activity-row">
-                  <span className={`icon-chip${item.tone ? ` ${item.tone}` : ""}`} aria-hidden="true">
-                    <Icon size={18} />
-                  </span>
-                  <div className="activity-row-copy">
-                    <span className="activity-row-title">{item.title}</span>
-                    {item.detail && <span className="activity-row-detail">{item.detail}</span>}
-                  </div>
-                  <span className="activity-row-time">{formatTimeAgo(item.ts)}</span>
-                </Link>
-              );
-            })}
+          <div className="card-clean" style={{ padding: "0.4rem 1rem" }}>
+            <div className="activity-list">
+              {recentActivity.map((item) => {
+                const Icon = item.Icon;
+                return (
+                  <Link key={item.id} to={item.to} className="activity-row">
+                    <span className={`icon-chip${item.tone ? ` ${item.tone}` : ""}`} aria-hidden="true">
+                      <Icon size={17} />
+                    </span>
+                    <div className="activity-row-copy">
+                      <span className="activity-row-title">{item.title}</span>
+                      {item.detail && <span className="activity-row-detail">{item.detail}</span>}
+                    </div>
+                    <span className="activity-row-time">{formatShortDate(item.ts)}</span>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         )}
-      </section>
-    </div>
+      </div>
+    </section>
   );
 }
