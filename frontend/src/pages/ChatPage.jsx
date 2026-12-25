@@ -2,30 +2,27 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bot,
   Globe,
-  Lock,
   MessageCircleHeart,
   Send,
-  Sparkles,
   User,
 } from "lucide-react";
 import { fetchChatStatus, sendChatMessage } from "../services/api";
-import DisclaimerBanner from "../components/DisclaimerBanner";
+import ConfirmDeleteButton from "../components/ConfirmDeleteButton";
+import PageHeader from "../components/PageHeader";
 import SafetySupportCard from "../components/SafetySupportCard";
 import StatusAlert from "../components/StatusAlert";
-import ConfirmDeleteButton from "../components/ConfirmDeleteButton";
 
 const MAX_MESSAGE_LENGTH = 2000;
 
 const SUGGESTED_PROMPTS = [
-  "I've been feeling overwhelmed with work lately. Can we talk through a simple plan?",
-  "Guide me through a short breathing exercise to calm down.",
-  "Give me 3 gentle journaling prompts for processing stress.",
-  "How can I wind down when my mind keeps racing at night?",
-  "I feel anxious about an upcoming deadline. What grounding technique can I try?",
+  "I'm feeling overwhelmed today. Can we break things down gently?",
+  "Guide me through a short calming breathing exercise.",
+  "Share 3 reflective journaling prompts for stress relief.",
+  "What grounding technique helps when my mind is racing?",
 ];
 
 const LOCATION_OPTIONS = [
-  { value: "", label: "International / Prefer not to say" },
+  { value: "", label: "International" },
   { value: "india", label: "India" },
   { value: "us", label: "United States" },
   { value: "canada", label: "Canada" },
@@ -41,26 +38,21 @@ export default function ChatPage() {
   const [chatStatus, setChatStatus] = useState({
     checked: false,
     configured: false,
-    model: "",
   });
 
-  const messagesEndRef = useRef(null);
-  const textareaRef = useRef(null);
+  const endRef = useRef(null);
+  const inputRef = useRef(null);
 
   useEffect(() => {
     let active = true;
     fetchChatStatus()
       .then((data) => {
         if (!active) return;
-        setChatStatus({
-          checked: true,
-          configured: Boolean(data?.configured),
-          model: data?.model || "",
-        });
+        setChatStatus({ checked: true, configured: Boolean(data?.configured) });
       })
       .catch(() => {
         if (!active) return;
-        setChatStatus({ checked: true, configured: false, model: "" });
+        setChatStatus({ checked: true, configured: false });
       });
     return () => {
       active = false;
@@ -68,32 +60,30 @@ export default function ChatPage() {
   }, []);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, sending]);
 
   async function handleSend(textOverride) {
-    const raw = textOverride !== undefined ? textOverride : input;
-    const trimmed = raw.trim();
+    const trimmed = (textOverride !== undefined ? textOverride : input).trim();
     if (!trimmed || sending) return;
     if (trimmed.length > MAX_MESSAGE_LENGTH) {
-      setError(`Message must be at most ${MAX_MESSAGE_LENGTH} characters.`);
+      setError(`Please keep messages under ${MAX_MESSAGE_LENGTH} characters.`);
       return;
     }
 
     setError("");
-    const userMessage = {
+    const userMsg = {
       id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       role: "user",
       content: trimmed,
     };
 
-    // Send only current-session chat messages (never PHQ-9/GAD-7 or survey data).
     const historyPayload = messages
       .filter((m) => m.role === "user" || m.role === "assistant")
       .slice(-20)
       .map((m) => ({ role: m.role, content: m.content }));
 
-    setMessages((prev) => [...prev, userMessage]);
+    setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setSending(true);
 
@@ -104,27 +94,25 @@ export default function ChatPage() {
         location,
       });
 
-      const assistantMessage = {
-        id: `a-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        role: "assistant",
-        content: data.reply,
-        model: data.model || null,
-        aiGenerated: Boolean(data.ai_generated),
-        safetyFlagged: Boolean(data.safety_flagged),
-        safetyResources: Array.isArray(data.safety_resources)
-          ? data.safety_resources
-          : [],
-        source: data.source || "gemini",
-      };
-      setMessages((prev) => [...prev, assistantMessage]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          role: "assistant",
+          content: data.reply,
+          safetyFlagged: Boolean(data.safety_flagged),
+          safetyResources: Array.isArray(data.safety_resources)
+            ? data.safety_resources
+            : [],
+        },
+      ]);
     } catch (err) {
-      // Remove optimistic user message or keep it? Keep it visible with clear error alert so user doesn't lose text.
       setError(
-        err.message || "Unable to reach the AI chatbot right now. Please try again."
+        err.message || "Unable to get a response right now. Please try again."
       );
     } finally {
       setSending(false);
-      textareaRef.current?.focus();
+      inputRef.current?.focus();
     }
   }
 
@@ -135,74 +123,44 @@ export default function ChatPage() {
     }
   }
 
-  function handleClearChat() {
+  function handleClear() {
     setMessages([]);
-    setError("");
     setInput("");
-    textareaRef.current?.focus();
+    setError("");
+    inputRef.current?.focus();
   }
 
   return (
-    <div className="chat-page">
-      <div className="chat-top-header">
-        <div className="section-header" style={{ marginBottom: 0 }}>
-          <span className="eyebrow">
-            <Sparkles size={14} aria-hidden="true" />
-            AI Wellness Companion · Session-Only
-          </span>
-          <h1>Wellness Chat</h1>
-          <p>
-            Talk through stress, anxiety, emotions, coping strategies, breathing
-            exercises, or journaling prompts. Powered by Google Gemini via our Flask
-            backend.
-          </p>
-        </div>
-
-        <div className="chat-status-group">
-          <span className="badge badge-warm">
-            <Lock size={13} aria-hidden="true" />
-            Not Saved Automatically
-          </span>
-          {chatStatus.checked && (
-            <span
-              className={`badge ${
-                chatStatus.configured ? "badge-sage" : "badge-slate"
-              }`}
-            >
-              {chatStatus.configured
-                ? `Gemini Ready (${chatStatus.model})`
-                : "API Key Not Configured"}
+    <div className="page-stack">
+      <PageHeader
+        title="AI Support"
+        description="A calm, supportive space to talk through stress, emotions, and everyday coping strategies. Responses are AI-generated and not a substitute for professional care."
+        actions={
+          chatStatus.checked && (
+            <span className={`badge ${chatStatus.configured ? "badge-mint" : "badge-peach"}`}>
+              {chatStatus.configured ? "Assistant Ready" : "Setup Needed"}
             </span>
-          )}
-        </div>
-      </div>
-
-      <DisclaimerBanner title="AI-Generated Responses — Not a Therapist, Doctor, or Emergency Service">
-        Responses are generated by an AI model (Google Gemini), not a human
-        clinician. This chatbot does <strong>not</strong> diagnose conditions,
-        prescribe medication, or handle emergencies. Your PHQ-9, GAD-7, and workplace
-        assessment records are never sent to Gemini, and chats are cleared when you
-        refresh or click Clear Chat.
-      </DisclaimerBanner>
+          )
+        }
+      />
 
       {chatStatus.checked && !chatStatus.configured && (
         <StatusAlert
-          variant="info"
-          title="Gemini API key not configured on backend"
-          message="To enable live AI replies, set GEMINI_API_KEY in backend/.env and restart the Flask server. Safety-support detection and crisis resources remain active right away."
+          variant="warm"
+          title="AI assistant is not connected yet"
+          message="Live replies require configuring your Gemini API key in the backend environment. Crisis safety guidance remains active immediately."
         />
       )}
 
-      <div className="card card-elevated chat-container">
-        <div className="chat-toolbar">
-          <div className="chat-location-control">
+      <section className="card chat-shell">
+        <div className="chat-header-bar">
+          <div className="chat-region">
             <Globe size={15} aria-hidden="true" />
-            <label htmlFor="chat-location">Crisis resource region:</label>
+            <label htmlFor="chat-region-select">Support region</label>
             <select
-              id="chat-location"
+              id="chat-region-select"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              className="chat-location-select"
             >
               {LOCATION_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -213,31 +171,31 @@ export default function ChatPage() {
           </div>
 
           <ConfirmDeleteButton
-            onConfirm={handleClearChat}
+            onConfirm={handleClear}
             disabled={messages.length === 0 && !error}
             label="Clear Chat"
             confirmLabel="Confirm Clear"
-            itemName="the current chat session"
+            itemName="this conversation"
           />
         </div>
 
-        <div className="chat-messages" role="log" aria-live="polite">
+        <div className="chat-stream" role="log" aria-live="polite">
           {messages.length === 0 ? (
-            <div className="chat-empty">
-              <span className="icon-chip" style={{ width: 52, height: 52 }} aria-hidden="true">
-                <MessageCircleHeart size={25} />
+            <div className="chat-welcome">
+              <span className="icon-chip lg" aria-hidden="true">
+                <MessageCircleHeart size={26} />
               </span>
-              <h2 style={{ fontSize: "1.25rem" }}>Start a calm conversation</h2>
-              <p style={{ color: "var(--text-secondary)", maxWidth: "52ch", fontSize: "0.93rem" }}>
-                Choose a suggested prompt below or write whatever is on your mind.
-                This chat stays private to your current browser session.
+              <h2 style={{ fontSize: "1.25rem" }}>How are you feeling today?</h2>
+              <p style={{ color: "var(--text-secondary)", fontSize: "0.92rem" }}>
+                Share whatever is on your mind or choose a starter below. This
+                conversation stays only in your current session.
               </p>
-              <div className="prompt-chips">
+              <div className="starter-grid">
                 {SUGGESTED_PROMPTS.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
-                    className="prompt-chip"
+                    className="starter-btn"
                     onClick={() => handleSend(prompt)}
                     disabled={sending}
                   >
@@ -250,33 +208,31 @@ export default function ChatPage() {
             messages.map((msg) => {
               const isUser = msg.role === "user";
               return (
-                <div key={msg.id} className={`chat-row ${isUser ? "user" : "assistant"}`}>
+                <div key={msg.id} className={`chat-msg ${isUser ? "user" : "assistant"}`}>
                   <div className={`chat-avatar ${isUser ? "user" : "assistant"}`} aria-hidden="true">
-                    {isUser ? <User size={16} /> : <Bot size={16} />}
+                    {isUser ? <User size={15} /> : <Bot size={15} />}
                   </div>
-                  <div className="chat-bubble-wrap">
+                  <div className="chat-bubble-col">
                     <div
                       className={`chat-bubble ${isUser ? "user" : "assistant"}${
                         msg.safetyFlagged ? " safety" : ""
                       }`}
                     >
                       <p className="chat-text">{msg.content}</p>
-                      {!isUser && (
-                        <div className="chat-meta">
-                          {msg.safetyFlagged
-                            ? "Immediate safety support response · Not an emergency service"
-                            : `AI-generated response${msg.model ? ` · ${msg.model}` : ""}`}
-                        </div>
-                      )}
                     </div>
+                    {!isUser && (
+                      <span className="chat-submeta">
+                        {msg.safetyFlagged
+                          ? "Safety support guidance · Not an emergency service"
+                          : "AI-generated wellness response"}
+                      </span>
+                    )}
                     {msg.safetyFlagged && (
-                      <div style={{ marginTop: "0.75rem" }}>
-                        <SafetySupportCard
-                          urgent
-                          resources={msg.safetyResources}
-                          message="Please consider connecting right away with one of these free, confidential support options or your local emergency service."
-                        />
-                      </div>
+                      <SafetySupportCard
+                        urgent
+                        resources={msg.safetyResources}
+                        message="Please consider reaching out right away to one of these free, confidential support options or your local emergency services."
+                      />
                     )}
                   </div>
                 </div>
@@ -285,9 +241,9 @@ export default function ChatPage() {
           )}
 
           {sending && (
-            <div className="chat-row assistant" role="status" aria-label="AI is typing">
+            <div className="chat-msg assistant" role="status" aria-label="Assistant is responding">
               <div className="chat-avatar assistant" aria-hidden="true">
-                <Bot size={16} />
+                <Bot size={15} />
               </div>
               <div className="chat-bubble assistant typing-bubble">
                 <span className="typing-dot" />
@@ -297,12 +253,12 @@ export default function ChatPage() {
             </div>
           )}
 
-          <div ref={messagesEndRef} />
+          <div ref={endRef} />
         </div>
 
         {error && (
-          <div style={{ padding: "0 1.25rem 0.75rem" }}>
-            <StatusAlert variant="error" title="Message could not be completed" message={error} />
+          <div style={{ padding: "0 1.25rem 0.65rem", background: "var(--surface)" }}>
+            <StatusAlert variant="error" message={error} />
           </div>
         )}
 
@@ -313,33 +269,34 @@ export default function ChatPage() {
             handleSend();
           }}
         >
-          <textarea
-            ref={textareaRef}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            rows={2}
-            maxLength={MAX_MESSAGE_LENGTH}
-            placeholder="Share what's on your mind... (Enter to send, Shift+Enter for new line)"
-            className="chat-textarea"
-            aria-label="Chat message"
-            disabled={sending}
-          />
-          <div className="chat-composer-footer">
-            <span className="field-helper">
-              {input.length} / {MAX_MESSAGE_LENGTH} · Do not share personal contact details
-            </span>
+          <div className="chat-input-row">
+            <textarea
+              ref={inputRef}
+              rows={1}
+              maxLength={MAX_MESSAGE_LENGTH}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Write a message... (Enter to send, Shift+Enter for new line)"
+              className="chat-textarea"
+              aria-label="Message to AI Support"
+              disabled={sending}
+            />
             <button
               type="submit"
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary"
               disabled={!input.trim() || sending}
+              aria-label="Send message"
             >
-              <Send size={15} aria-hidden="true" />
+              <Send size={16} aria-hidden="true" />
               Send
             </button>
           </div>
+          <span className="field-helper">
+            {input.length}/{MAX_MESSAGE_LENGTH} · Not for emergencies or clinical diagnosis · Journals &amp; assessments are never shared here
+          </span>
         </form>
-      </div>
+      </section>
     </div>
   );
 }

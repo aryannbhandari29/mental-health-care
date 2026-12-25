@@ -17,8 +17,8 @@ const LABEL_MAP = {
 };
 
 const COLOR_MAP = {
-  Yes: "#b86f35",
-  No: "#1f5f5b",
+  Yes: "#8B7BE8",
+  No: "#3D9A7A",
 };
 
 function formatPercent(value) {
@@ -37,15 +37,15 @@ export default function ProbabilityCharts({ estimatedProbabilities }) {
     shortName: key,
     probability: Number(value),
     percentage: Number((Number(value) * 100).toFixed(1)),
-    color: COLOR_MAP[key] || "#52646b",
+    color: COLOR_MAP[key] || "#85899A",
   }));
 
   return (
     <div className="grid-2">
-      <div className="card chart-card">
-        <h3>Probability Distribution</h3>
-        <p style={{ fontSize: "0.88rem", color: "var(--text-secondary)" }}>
-          Estimated class probabilities returned by the Random Forest model.
+      <div className="card">
+        <h3 style={{ fontSize: "1.02rem", marginBottom: "0.25rem" }}>Probability Distribution</h3>
+        <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "0.75rem" }}>
+          Estimated pattern likelihoods across survey groups.
         </p>
         <div className="chart-box">
           <ResponsiveContainer width="100%" height="100%">
@@ -67,11 +67,11 @@ export default function ProbabilityCharts({ estimatedProbabilities }) {
                 ))}
               </Pie>
               <Tooltip
-                formatter={(value) => [`${value}%`, "Estimated Probability"]}
+                formatter={(value) => [`${value}%`, "Estimated Likelihood"]}
                 contentStyle={{
-                  borderRadius: "10px",
-                  border: "1px solid #dde6e0",
-                  boxShadow: "0 6px 20px rgba(24,48,44,0.08)",
+                  borderRadius: "12px",
+                  border: "1px solid #e9eaf3",
+                  boxShadow: "0 10px 28px rgba(39,48,68,0.08)",
                 }}
               />
             </PieChart>
@@ -91,10 +91,10 @@ export default function ProbabilityCharts({ estimatedProbabilities }) {
         </div>
       </div>
 
-      <div className="card chart-card">
-        <h3>Class Comparison</h3>
-        <p style={{ fontSize: "0.88rem", color: "var(--text-secondary)" }}>
-          Relative likelihood across survey target classes (sums to 100%).
+      <div className="card">
+        <h3 style={{ fontSize: "1.02rem", marginBottom: "0.25rem" }}>Group Comparison</h3>
+        <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "0.75rem" }}>
+          Relative distribution across response categories (sums to 100%).
         </p>
         <div className="chart-box">
           <ResponsiveContainer width="100%" height="100%">
@@ -103,28 +103,28 @@ export default function ProbabilityCharts({ estimatedProbabilities }) {
               layout="vertical"
               margin={{ top: 18, right: 28, left: 8, bottom: 18 }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#e4ece7" horizontal={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#ececf4" horizontal={false} />
               <XAxis
                 type="number"
                 domain={[0, 100]}
                 tickFormatter={(val) => `${val}%`}
-                tick={{ fontSize: 12, fill: "#4c615c" }}
+                tick={{ fontSize: 12, fill: "#85899A" }}
               />
               <YAxis
                 type="category"
                 dataKey="shortName"
                 width={54}
-                tick={{ fontSize: 13, fontWeight: 600, fill: "#1c2c29" }}
+                tick={{ fontSize: 13, fontWeight: 600, fill: "#273044" }}
               />
               <Tooltip
-                formatter={(value) => [`${value}%`, "Estimated Probability"]}
+                formatter={(value) => [`${value}%`, "Estimated Likelihood"]}
                 contentStyle={{
-                  borderRadius: "10px",
-                  border: "1px solid #dde6e0",
-                  boxShadow: "0 6px 20px rgba(24,48,44,0.08)",
+                  borderRadius: "12px",
+                  border: "1px solid #e9eaf3",
+                  boxShadow: "0 10px 28px rgba(39,48,68,0.08)",
                 }}
               />
-              <Bar dataKey="percentage" radius={[0, 8, 8, 0]} barSize={36}>
+              <Bar dataKey="percentage" radius={[0, 10, 10, 0]} barSize={36}>
                 {chartData.map((entry) => (
                   <Cell key={entry.key} fill={entry.color} />
                 ))}

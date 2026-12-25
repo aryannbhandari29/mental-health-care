@@ -17,7 +17,7 @@ export default function SafetySupportCard({
       aria-live={urgent ? "assertive" : "polite"}
     >
       <div className="safety-header">
-        <span className={`icon-chip${urgent ? " danger" : " warm"}`} aria-hidden="true">
+        <span className={`icon-chip${urgent ? " danger" : " peach"}`} aria-hidden="true">
           {urgent ? <PhoneCall size={19} /> : <HeartHandshake size={19} />}
         </span>
         <div>

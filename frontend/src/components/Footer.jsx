@@ -2,16 +2,16 @@ import { Link } from "react-router-dom";
 
 export default function Footer() {
   return (
-    <footer className="footer">
-      <div className="footer-inner">
-        <p>
-          <strong>Mental Health Care</strong> — Educational wellness platform. Not a
-          clinical diagnosis or substitute for professional care.
-        </p>
-        <div className="footer-links">
-          <Link to="/assessment">Take Assessment</Link>
-          <Link to="/history">Saved History</Link>
-          <Link to="/about">Disclaimer &amp; Resources</Link>
+    <footer className="app-footer">
+      <div className="app-footer-inner">
+        <span>
+          <strong>Mental Health Care</strong> — Your Personal Mental Wellness Companion.
+          For personal wellness and educational reflection, not medical diagnosis.
+        </span>
+        <div className="app-footer-links">
+          <Link to="/settings">Privacy &amp; Settings</Link>
+          <Link to="/model-info">Model Info</Link>
+          <Link to="/reports">Reports</Link>
         </div>
       </div>
     </footer>

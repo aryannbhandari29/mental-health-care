@@ -6,10 +6,8 @@ import {
   ChevronDown,
   ChevronUp,
   History,
-  Loader2,
   RefreshCw,
   ShieldAlert,
-  Trash2,
 } from "lucide-react";
 import { FIELD_LABEL_MAP } from "../config/assessmentSchema";
 import {
@@ -17,24 +15,35 @@ import {
   SCREENING_RESPONSE_OPTIONS,
 } from "../config/screeningDefinitions";
 import {
+  BREATHING_EXERCISES,
+  EMOTION_LABEL_MAP,
+  MOOD_SCALE_LABELS,
+} from "../config/wellnessConfig";
+import {
   deleteAssessmentById,
+  deleteBreathingSessionById,
+  deleteJournalEntryById,
+  deleteMoodEntryById,
   deleteScreeningById,
   fetchAssessments,
+  fetchBreathingSessions,
+  fetchJournalEntries,
+  fetchMoodEntries,
   fetchScreenings,
 } from "../services/api";
-import DisclaimerBanner from "../components/DisclaimerBanner";
-import { SkeletonCard } from "../components/SkeletonCard";
+import ConfirmDeleteButton from "../components/ConfirmDeleteButton";
+import EmptyState from "../components/EmptyState";
+import NotificationToast from "../components/NotificationToast";
+import PageHeader from "../components/PageHeader";
 import SafetySupportCard from "../components/SafetySupportCard";
+import { SkeletonCard } from "../components/SkeletonCard";
 import StatusAlert from "../components/StatusAlert";
 
 function formatTimestamp(isoString) {
-  if (!isoString) return "Unknown date";
+  if (!isoString) return "";
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return isoString;
-  return date.toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
 function getOptionText(score) {
@@ -44,515 +53,357 @@ function getOptionText(score) {
 
 export default function HistoryPage() {
   const [activeTab, setActiveTab] = useState("screenings");
-  const [screeningFilter, setScreeningFilter] = useState("all");
-
   const [screenings, setScreenings] = useState([]);
+  const [moods, setMoods] = useState([]);
+  const [journal, setJournal] = useState([]);
+  const [breathing, setBreathing] = useState([]);
   const [assessments, setAssessments] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-
+  const [toast, setToast] = useState(null);
   const [expandedKey, setExpandedKey] = useState(null);
-  const [confirmDeleteKey, setConfirmDeleteKey] = useState(null);
   const [deletingKey, setDeletingKey] = useState(null);
 
-  const loadAllRecords = useCallback(async () => {
+  const loadAll = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [screeningData, assessmentData] = await Promise.all([
+      const [sRes, mRes, jRes, bRes, aRes] = await Promise.all([
         fetchScreenings(),
+        fetchMoodEntries("all"),
+        fetchJournalEntries(),
+        fetchBreathingSessions(),
         fetchAssessments(),
       ]);
-      setScreenings(
-        Array.isArray(screeningData?.screenings) ? screeningData.screenings : []
-      );
-      setAssessments(
-        Array.isArray(assessmentData?.assessments)
-          ? assessmentData.assessments
-          : []
-      );
+      setScreenings(Array.isArray(sRes?.screenings) ? sRes.screenings : []);
+      setMoods(Array.isArray(mRes?.moods) ? mRes.moods : []);
+      setJournal(Array.isArray(jRes?.entries) ? jRes.entries : []);
+      setBreathing(Array.isArray(bRes?.sessions) ? bRes.sessions : []);
+      setAssessments(Array.isArray(aRes?.assessments) ? aRes.assessments : []);
     } catch (err) {
-      setError(
-        err.message || "Failed to load saved history from the backend API."
-      );
+      setError(err.message || "Could not load your saved history.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadAllRecords();
-  }, [loadAllRecords]);
+    loadAll();
+  }, [loadAll]);
 
-  async function handleDeleteAssessment(id) {
-    const key = `assessment-${id}`;
+  async function removeItem(key, fn, label) {
     setDeletingKey(key);
     setError("");
-    setNotice("");
     try {
-      await deleteAssessmentById(id);
-      setAssessments((prev) => prev.filter((item) => item.id !== id));
-      setConfirmDeleteKey(null);
+      await fn();
       if (expandedKey === key) setExpandedKey(null);
-      setNotice(`Deleted assessment record #${id}.`);
+      setToast({ variant: "success", message: `${label} deleted.` });
+      await loadAll();
     } catch (err) {
-      setError(err.message || `Failed to delete assessment record #${id}.`);
+      setError(err.message || `Could not delete ${label.toLowerCase()}.`);
     } finally {
       setDeletingKey(null);
     }
   }
-
-  async function handleDeleteScreening(id) {
-    const key = `screening-${id}`;
-    setDeletingKey(key);
-    setError("");
-    setNotice("");
-    try {
-      await deleteScreeningById(id);
-      setScreenings((prev) => prev.filter((item) => item.id !== id));
-      setConfirmDeleteKey(null);
-      if (expandedKey === key) setExpandedKey(null);
-      setNotice(`Deleted screening record #${id}.`);
-    } catch (err) {
-      setError(err.message || `Failed to delete screening record #${id}.`);
-    } finally {
-      setDeletingKey(null);
-    }
-  }
-
-  const filteredScreenings =
-    screeningFilter === "all"
-      ? screenings
-      : screenings.filter((r) => r.screening_type === screeningFilter);
 
   return (
-    <div className="history-page">
-      <div className="history-toolbar">
-        <div className="section-header" style={{ marginBottom: 0 }}>
-          <span className="eyebrow">Consent-Saved Records</span>
-          <h1>Assessment History</h1>
-          <p>
-            Only records you explicitly consented to save appear here. You can view
-            details or permanently delete any record anytime.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={loadAllRecords}
-          disabled={loading}
-        >
-          <RefreshCw
-            size={15}
-            className={loading ? "spinner" : ""}
-            aria-hidden="true"
-          />
-          Refresh
-        </button>
-      </div>
+    <div className="page-stack">
+      <PageHeader
+        title="History & Progress"
+        description="Review or remove any assessment, mood entry, journal note, or breathing session you chose to save."
+        actions={
+          <button type="button" className="btn btn-secondary btn-sm" onClick={loadAll} disabled={loading}>
+            <RefreshCw size={14} className={loading ? "spinner" : ""} aria-hidden="true" />
+            Refresh
+          </button>
+        }
+      />
 
-      <div className="tab-bar" role="tablist" aria-label="History record categories">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "screenings"}
-          className={`tab-btn${activeTab === "screenings" ? " active" : ""}`}
-          onClick={() => setActiveTab("screenings")}
-        >
-          PHQ-9 &amp; GAD-7 Screenings ({screenings.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "assessments"}
-          className={`tab-btn${activeTab === "assessments" ? " active" : ""}`}
-          onClick={() => setActiveTab("assessments")}
-        >
-          Workplace Survey Records ({assessments.length})
-        </button>
-      </div>
+      {error && <StatusAlert variant="error" message={error} />}
 
-      {notice && (
-        <div style={{ marginBottom: "1rem" }}>
-          <StatusAlert variant="success" message={notice} />
-        </div>
-      )}
-
-      {error && (
-        <div style={{ marginBottom: "1rem" }}>
-          <StatusAlert
-            variant="error"
-            title="Could not complete request"
-            message={error}
+      <div className="tab-bar" role="tablist" aria-label="History categories">
+        {[
+          { id: "screenings", label: `Assessments (${screenings.length})` },
+          { id: "moods", label: `Mood (${moods.length})` },
+          { id: "journal", label: `Journal (${journal.length})` },
+          { id: "breathing", label: `Breathing (${breathing.length})` },
+          { id: "workplace", label: `Workplace Survey (${assessments.length})` },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            className={`tab-btn${activeTab === tab.id ? " active" : ""}`}
+            onClick={() => setActiveTab(tab.id)}
           >
-            <div style={{ marginTop: "0.45rem" }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={loadAllRecords}
-              >
-                Try Again
-              </button>
-            </div>
-          </StatusAlert>
-        </div>
-      )}
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
       {loading ? (
-        <div className="history-list">
+        <div className="record-list">
           <SkeletonCard lines={3} />
           <SkeletonCard lines={3} />
         </div>
       ) : activeTab === "screenings" ? (
-        <>
-          <div className="filter-pills" role="group" aria-label="Filter screening type">
-            {[
-              { id: "all", label: "All Screenings" },
-              { id: "phq9", label: "PHQ-9" },
-              { id: "gad7", label: "GAD-7" },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`filter-pill${screeningFilter === item.id ? " active" : ""}`}
-                onClick={() => setScreeningFilter(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          {filteredScreenings.length === 0 ? (
-            <div className="card empty-state">
-              <span className="icon-chip" aria-hidden="true" style={{ width: 52, height: 52 }}>
-                <History size={25} />
-              </span>
-              <h2 style={{ fontSize: "1.35rem" }}>No saved screening records yet</h2>
-              <p>
-                PHQ-9 and GAD-7 screenings are never saved automatically. Complete a
-                screening and check the explicit consent box to save a record here.
-              </p>
-              <div className="hero-actions" style={{ justifyContent: "center" }}>
-                <Link to="/phq-9" className="btn btn-primary btn-sm">
-                  Start PHQ-9
-                  <ArrowRight size={15} aria-hidden="true" />
-                </Link>
-                <Link to="/gad-7" className="btn btn-secondary btn-sm">
-                  Start GAD-7
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <div className="history-list">
-              {filteredScreenings.map((record) => {
-                const key = `screening-${record.id}`;
-                const isExpanded = expandedKey === key;
-                const isConfirming = confirmDeleteKey === key;
-                const isDeleting = deletingKey === key;
-                const def = SCREENING_DEFINITIONS[record.screening_type];
-                const pct =
-                  record.max_score > 0
-                    ? Math.round((record.total_score / record.max_score) * 100)
-                    : 0;
-
-                return (
-                  <article key={key} className="card">
-                    <div className="history-card-header">
-                      <div>
-                        <div className="history-card-title">
-                          <strong style={{ fontFamily: "var(--font-heading)", fontSize: "1.06rem" }}>
-                            {record.name} · Record #{record.id}
-                          </strong>
-                          <span className="badge badge-sage">
-                            {record.total_score} / {record.max_score}
-                          </span>
-                          <span
-                            className={`badge ${
-                              record.safety_flagged ? "badge-danger" : "badge-slate"
-                            }`}
-                          >
-                            {record.severity}
-                          </span>
-                          {record.safety_flagged && (
-                            <span className="badge badge-danger">
-                              <ShieldAlert size={13} aria-hidden="true" />
-                              Safety Support Noted
-                            </span>
-                          )}
-                        </div>
-                        <div className="history-meta">
-                          <Calendar size={14} aria-hidden="true" />
-                          <span>{formatTimestamp(record.created_at)}</span>
-                        </div>
-                      </div>
-
-                      <div className="history-card-actions">
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() =>
-                            setExpandedKey((prev) => (prev === key ? null : key))
-                          }
-                          aria-expanded={isExpanded}
-                        >
-                          {isExpanded ? (
-                            <>
-                              Hide Details
-                              <ChevronUp size={15} aria-hidden="true" />
-                            </>
-                          ) : (
-                            <>
-                              View Answers
-                              <ChevronDown size={15} aria-hidden="true" />
-                            </>
-                          )}
-                        </button>
-
-                        {isConfirming ? (
-                          <div className="confirm-inline">
-                            <button
-                              type="button"
-                              className="btn btn-danger btn-sm"
-                              onClick={() => handleDeleteScreening(record.id)}
-                              disabled={isDeleting}
-                            >
-                              {isDeleting ? (
-                                <Loader2 size={14} className="spinner" aria-hidden="true" />
-                              ) : (
-                                "Confirm Delete"
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => setConfirmDeleteKey(null)}
-                              disabled={isDeleting}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn btn-danger-outline btn-sm"
-                            onClick={() => setConfirmDeleteKey(key)}
-                          >
-                            <Trash2 size={14} aria-hidden="true" />
-                            Delete
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="mini-bar-track" style={{ marginTop: "0.9rem" }}>
-                      <div
-                        className="mini-bar-fill"
-                        style={{
-                          width: `${pct}%`,
-                          backgroundColor: record.safety_flagged
-                            ? "#a23b3b"
-                            : "#1f5f5b",
-                        }}
-                      />
-                    </div>
-
-                    {isExpanded && (
-                      <div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
-                        {record.safety_flagged && (
-                          <SafetySupportCard urgent resources={record.safety_resources} />
-                        )}
-                        <div className="answers-grid" style={{ marginTop: 0 }}>
-                          {(record.answers || []).map((val, idx) => (
-                            <div key={idx} className="answer-item">
-                              <span className="answer-q">
-                                {idx + 1}. {def?.questions[idx] || `Question ${idx + 1}`}
-                              </span>
-                              <span className="answer-a">{getOptionText(val)}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </>
-      ) : assessments.length === 0 ? (
-        <div className="card empty-state">
-          <span className="icon-chip" aria-hidden="true" style={{ width: 52, height: 52 }}>
-            <History size={25} />
-          </span>
-          <h2 style={{ fontSize: "1.35rem" }}>No saved workplace survey records yet</h2>
-          <p>
-            Workplace surveys are never persisted automatically. Complete the survey
-            and check the explicit consent box on the results page to save a record.
-          </p>
-          <Link to="/assessment" className="btn btn-primary">
-            Start Survey
-            <ArrowRight size={17} aria-hidden="true" />
-          </Link>
-        </div>
-      ) : (
-        <>
-          <div className="stats-strip">
-            <div className="card stat-card">
-              <span className="stat-label">Total Saved</span>
-              <span className="stat-value">{assessments.length}</span>
-            </div>
-            <div className="card stat-card">
-              <span className="stat-label">Most Recent</span>
-              <span className="stat-value" style={{ fontSize: "1.05rem", marginTop: "0.25rem" }}>
-                {formatTimestamp(assessments[0]?.created_at)}
-              </span>
-            </div>
-            <div className="card stat-card">
-              <span className="stat-label">Latest Model Version</span>
-              <span className="stat-value" style={{ fontSize: "1.05rem", marginTop: "0.25rem" }}>
-                {assessments[0]?.model_version || "—"}
-              </span>
-            </div>
-          </div>
-
-          <div className="history-list">
-            {assessments.map((record) => {
-              const key = `assessment-${record.id}`;
-              const isExpanded = expandedKey === key;
-              const isConfirming = confirmDeleteKey === key;
-              const isDeleting = deletingKey === key;
-              const probs = record.estimated_probabilities || {};
-              const probEntries = Object.entries(probs);
-              const isYes = record.predicted_category === "Yes";
-
+        screenings.length === 0 ? (
+          <EmptyState
+            icon={History}
+            title="No saved assessments yet"
+            description="Complete a PHQ-9 or GAD-7 check-in and opt in to save it to your progress timeline."
+            actions={
+              <>
+                <Link to="/phq-9" className="btn btn-primary btn-sm">Start PHQ-9</Link>
+                <Link to="/gad-7" className="btn btn-secondary btn-sm">Start GAD-7</Link>
+              </>
+            }
+          />
+        ) : (
+          <div className="record-list">
+            {screenings.map((record) => {
+              const key = `screening-${record.id}`;
+              const expanded = expandedKey === key;
+              const def = SCREENING_DEFINITIONS[record.screening_type];
+              const pct = record.max_score > 0 ? Math.round((record.total_score / record.max_score) * 100) : 0;
               return (
                 <article key={key} className="card">
-                  <div className="history-card-header">
+                  <div className="record-header">
                     <div>
-                      <div className="history-card-title">
-                        <strong style={{ fontFamily: "var(--font-heading)", fontSize: "1.06rem" }}>
-                          Record #{record.id}
-                        </strong>
-                        <span className={`badge ${isYes ? "badge-warm" : "badge-sage"}`}>
-                          Estimate: {record.predicted_category}
+                      <div className="record-title-row">
+                        <strong>{record.name}</strong>
+                        <span className="badge badge-lavender">{record.total_score} / {record.max_score}</span>
+                        <span className={`badge ${record.safety_flagged ? "badge-danger" : "badge-neutral"}`}>
+                          {record.severity}
                         </span>
-                        <span className="badge badge-slate">{record.model_version}</span>
+                        {record.safety_flagged && (
+                          <span className="badge badge-danger">
+                            <ShieldAlert size={13} aria-hidden="true" />
+                            Safety support noted
+                          </span>
+                        )}
                       </div>
-                      <div className="history-meta">
-                        <Calendar size={14} aria-hidden="true" />
-                        <span>{formatTimestamp(record.created_at)}</span>
-                      </div>
+                      <span className="record-meta">
+                        <Calendar size={13} aria-hidden="true" />
+                        {formatTimestamp(record.created_at)}
+                      </span>
                     </div>
-
-                    <div className="history-card-actions">
+                    <div className="record-actions">
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
-                        onClick={() =>
-                          setExpandedKey((prev) => (prev === key ? null : key))
-                        }
-                        aria-expanded={isExpanded}
+                        onClick={() => setExpandedKey(expanded ? null : key)}
                       >
-                        {isExpanded ? (
-                          <>
-                            Hide Details
-                            <ChevronUp size={15} aria-hidden="true" />
-                          </>
-                        ) : (
-                          <>
-                            View Answers
-                            <ChevronDown size={15} aria-hidden="true" />
-                          </>
-                        )}
+                        {expanded ? <>Hide <ChevronUp size={14} /></> : <>Details <ChevronDown size={14} /></>}
                       </button>
-
-                      {isConfirming ? (
-                        <div className="confirm-inline">
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => handleDeleteAssessment(record.id)}
-                            disabled={isDeleting}
-                          >
-                            {isDeleting ? (
-                              <Loader2 size={14} className="spinner" aria-hidden="true" />
-                            ) : (
-                              "Confirm Delete"
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => setConfirmDeleteKey(null)}
-                            disabled={isDeleting}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-danger-outline btn-sm"
-                          onClick={() => setConfirmDeleteKey(key)}
-                        >
-                          <Trash2 size={14} aria-hidden="true" />
-                          Delete
-                        </button>
-                      )}
+                      <ConfirmDeleteButton
+                        onConfirm={() => removeItem(key, () => deleteScreeningById(record.id), `${record.name} record`)}
+                        loading={deletingKey === key}
+                        itemName={`this ${record.name} record`}
+                      />
                     </div>
                   </div>
-
-                  {probEntries.length > 0 && (
-                    <div className="mini-bars">
-                      {probEntries.map(([label, value]) => {
-                        const pct = Math.max(0, Math.min(100, Number(value) * 100));
-                        return (
-                          <div key={label} className="mini-bar-row">
-                            <div className="mini-bar-label">
-                              <span>{label}</span>
-                              <span>{pct.toFixed(1)}%</span>
-                            </div>
-                            <div className="mini-bar-track">
-                              <div
-                                className="mini-bar-fill"
-                                style={{
-                                  width: `${pct}%`,
-                                  backgroundColor:
-                                    label === "Yes" ? "#b86f35" : "#1f5f5b",
-                                }}
-                              />
-                            </div>
+                  <div className="progress-track" style={{ marginTop: "0.85rem" }}>
+                    <div
+                      className={`progress-fill ${record.safety_flagged ? "danger" : ""}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  {expanded && (
+                    <div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+                      {record.safety_flagged && (
+                        <SafetySupportCard urgent resources={record.safety_resources} />
+                      )}
+                      <div className="answers-grid" style={{ marginTop: 0 }}>
+                        {(record.answers || []).map((val, idx) => (
+                          <div key={idx} className="answer-item">
+                            <span className="answer-q">
+                              {idx + 1}. {def?.questions[idx] || `Question ${idx + 1}`}
+                            </span>
+                            <span className="answer-a">{getOptionText(val)}</span>
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {isExpanded && (
-                    <div className="answers-grid">
-                      {Object.entries(record.assessment_data || {}).map(([fieldKey, val]) => (
-                        <div key={fieldKey} className="answer-item">
-                          <span className="answer-q">{FIELD_LABEL_MAP[fieldKey] || fieldKey}</span>
-                          <span className="answer-a">
-                            {val === null || val === undefined || val === ""
-                              ? "Not provided (imputed)"
-                              : String(val)}
-                          </span>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
                   )}
                 </article>
               );
             })}
           </div>
-        </>
+        )
+      ) : activeTab === "moods" ? (
+        moods.length === 0 ? (
+          <EmptyState
+            icon={History}
+            title="No mood entries yet"
+            description="Your daily mood logs will appear here once saved."
+            actions={<Link to="/mood" className="btn btn-primary btn-sm">Open Mood Tracker</Link>}
+          />
+        ) : (
+          <div className="record-list">
+            {moods.map((m) => (
+              <article key={m.id} className="card">
+                <div className="record-header">
+                  <div>
+                    <div className="record-title-row">
+                      <span className="badge badge-lavender">{m.mood_score}/10 · {MOOD_SCALE_LABELS[m.mood_score]}</span>
+                      <span className="record-meta" style={{ marginTop: 0 }}>{m.entry_date}</span>
+                    </div>
+                    <div className="tag-row">
+                      {m.emotions.map((t) => <span key={t} className="badge badge-neutral">{EMOTION_LABEL_MAP[t] || t}</span>)}
+                    </div>
+                    {m.note && <p style={{ marginTop: "0.55rem", fontSize: "0.9rem", color: "var(--text-secondary)" }}>{m.note}</p>}
+                  </div>
+                  <ConfirmDeleteButton
+                    onConfirm={() => removeItem(`mood-${m.id}`, () => deleteMoodEntryById(m.id), "Mood entry")}
+                    loading={deletingKey === `mood-${m.id}`}
+                    itemName="this mood entry"
+                  />
+                </div>
+              </article>
+            ))}
+          </div>
+        )
+      ) : activeTab === "journal" ? (
+        journal.length === 0 ? (
+          <EmptyState
+            icon={History}
+            title="No journal entries yet"
+            description="Write a reflection in the Journal to see it here."
+            actions={<Link to="/journal" className="btn btn-primary btn-sm">Open Journal</Link>}
+          />
+        ) : (
+          <div className="record-list">
+            {journal.map((entry) => (
+              <article key={entry.id} className="card">
+                <div className="record-header">
+                  <div>
+                    <h3 style={{ fontSize: "1.02rem" }}>{entry.title}</h3>
+                    <span className="record-meta">{formatTimestamp(entry.created_at)}</span>
+                  </div>
+                  <ConfirmDeleteButton
+                    onConfirm={() => removeItem(`journal-${entry.id}`, () => deleteJournalEntryById(entry.id), "Journal entry")}
+                    loading={deletingKey === `journal-${entry.id}`}
+                    itemName={`"${entry.title}"`}
+                  />
+                </div>
+                <p style={{ marginTop: "0.65rem", fontSize: "0.9rem", color: "var(--text-secondary)", whiteSpace: "pre-wrap" }}>
+                  {entry.content}
+                </p>
+              </article>
+            ))}
+          </div>
+        )
+      ) : activeTab === "breathing" ? (
+        breathing.length === 0 ? (
+          <EmptyState
+            icon={History}
+            title="No saved breathing sessions yet"
+            description="Complete a guided breathing session to track your calm practice."
+            actions={<Link to="/breathing" className="btn btn-primary btn-sm">Start Breathing</Link>}
+          />
+        ) : (
+          <div className="record-list">
+            {breathing.map((item) => {
+              const ex = BREATHING_EXERCISES[item.exercise_type];
+              return (
+                <article key={item.id} className="card">
+                  <div className="record-header">
+                    <div className="record-title-row">
+                      <strong>{ex ? ex.name : item.exercise_type}</strong>
+                      <span className="badge badge-mint">{item.cycles_completed} cycles</span>
+                      <span className="badge badge-neutral">{item.duration_seconds}s</span>
+                      <span className="record-meta" style={{ marginTop: 0 }}>{formatTimestamp(item.created_at)}</span>
+                    </div>
+                    <ConfirmDeleteButton
+                      onConfirm={() => removeItem(`breath-${item.id}`, () => deleteBreathingSessionById(item.id), "Breathing session")}
+                      loading={deletingKey === `breath-${item.id}`}
+                      itemName="this breathing session"
+                    />
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )
+      ) : assessments.length === 0 ? (
+        <EmptyState
+          icon={History}
+          title="No workplace survey records yet"
+          description="Optional workplace wellness survey results appear here only when you choose to save them."
+          actions={
+            <Link to="/assessment" className="btn btn-primary btn-sm">
+              Take Survey <ArrowRight size={14} />
+            </Link>
+          }
+        />
+      ) : (
+        <div className="record-list">
+          {assessments.map((record) => {
+            const key = `assess-${record.id}`;
+            const expanded = expandedKey === key;
+            const probs = Object.entries(record.estimated_probabilities || {});
+            return (
+              <article key={key} className="card">
+                <div className="record-header">
+                  <div>
+                    <div className="record-title-row">
+                      <strong>Workplace Survey</strong>
+                      <span className="badge badge-lavender">Result: {record.predicted_category}</span>
+                    </div>
+                    <span className="record-meta">{formatTimestamp(record.created_at)}</span>
+                  </div>
+                  <div className="record-actions">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setExpandedKey(expanded ? null : key)}>
+                      {expanded ? <>Hide <ChevronUp size={14} /></> : <>Details <ChevronDown size={14} /></>}
+                    </button>
+                    <ConfirmDeleteButton
+                      onConfirm={() => removeItem(key, () => deleteAssessmentById(record.id), "Survey record")}
+                      loading={deletingKey === key}
+                      itemName="this survey record"
+                    />
+                  </div>
+                </div>
+                {probs.length > 0 && (
+                  <div className="mini-bars">
+                    {probs.map(([label, value]) => {
+                      const pct = Math.max(0, Math.min(100, Number(value) * 100));
+                      return (
+                        <div key={label}>
+                          <div className="mini-bar-label">
+                            <span>{label}</span>
+                            <span>{pct.toFixed(1)}%</span>
+                          </div>
+                          <div className="progress-track">
+                            <div
+                              className={`progress-fill ${label === "Yes" ? "" : "mint"}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {expanded && (
+                  <div className="answers-grid">
+                    {Object.entries(record.assessment_data || {}).map(([k, v]) => (
+                      <div key={k} className="answer-item">
+                        <span className="answer-q">{FIELD_LABEL_MAP[k] || k}</span>
+                        <span className="answer-a">{v === null || v === "" ? "Not provided" : String(v)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
       )}
 
-      <div style={{ marginTop: "2rem" }}>
-        <DisclaimerBanner />
-      </div>
+      <NotificationToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

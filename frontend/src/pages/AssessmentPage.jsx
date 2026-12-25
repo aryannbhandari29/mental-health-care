@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   Loader2,
   RotateCcw,
-  Shield,
 } from "lucide-react";
 import {
   ASSESSMENT_STEPS,
@@ -16,7 +15,7 @@ import {
   validateStep,
 } from "../config/assessmentSchema";
 import { runPrediction } from "../services/api";
-import DisclaimerBanner from "../components/DisclaimerBanner";
+import PageHeader from "../components/PageHeader";
 import StatusAlert from "../components/StatusAlert";
 
 export default function AssessmentPage({ onPredictionComplete }) {
@@ -98,9 +97,7 @@ export default function AssessmentPage({ onPredictionComplete }) {
       const firstInvalidStep = ASSESSMENT_STEPS.findIndex((step) =>
         step.fields.some((field) => Boolean(allErrors[field.name]))
       );
-      if (firstInvalidStep >= 0) {
-        setStepIndex(firstInvalidStep);
-      }
+      if (firstInvalidStep >= 0) setStepIndex(firstInvalidStep);
       setApiError("Please complete all required fields before submitting.");
       return;
     }
@@ -109,14 +106,11 @@ export default function AssessmentPage({ onPredictionComplete }) {
     setSubmitting(true);
     try {
       const prediction = await runPrediction(payload);
-      onPredictionComplete({
-        prediction,
-        assessmentData: payload,
-      });
+      onPredictionComplete({ prediction, assessmentData: payload });
       navigate("/results");
     } catch (err) {
       setApiError(
-        err.message || "Could not generate an estimate right now. Please try again."
+        err.message || "Could not complete the survey right now. Please try again."
       );
     } finally {
       setSubmitting(false);
@@ -124,28 +118,19 @@ export default function AssessmentPage({ onPredictionComplete }) {
   }
 
   return (
-    <div className="assessment-shell">
-      <div className="section-header" style={{ marginBottom: "0.25rem" }}>
-        <span className="eyebrow">
-          <Shield size={14} aria-hidden="true" />
-          Anonymous &amp; Not Saved Automatically
-        </span>
-        <h1>Mental Health Assessment</h1>
-        <p>
-          Complete the workplace mental health check-in below to receive an
-          informational Random Forest estimate. You decide afterward whether to save
-          your record.
-        </p>
-      </div>
+    <div className="assessment-wrap">
+      <PageHeader
+        badge={<span className="badge badge-neutral">Optional Survey</span>}
+        title="Workplace Wellness Survey"
+        description="Explore historical workplace mental health patterns separately from clinical PHQ-9 and GAD-7 check-ins."
+        actions={
+          <Link to="/model-info" className="btn btn-ghost btn-sm">
+            Methodology
+          </Link>
+        }
+      />
 
-      <DisclaimerBanner title="Before you begin">
-        These questions follow the public OSMI 2014 Mental Health in Tech survey. Your
-        answers are only sent to the local Flask API to calculate an informational
-        estimate and are <strong>never</strong> written to the database without your
-        explicit consent on the next screen.
-      </DisclaimerBanner>
-
-      <div className="stepper" role="tablist" aria-label="Assessment steps">
+      <div className="stepper" role="tablist" aria-label="Survey steps">
         {ASSESSMENT_STEPS.map((step, idx) => {
           const isActive = idx === stepIndex;
           const isDone = completedSteps.has(idx) && !isActive;
@@ -159,7 +144,7 @@ export default function AssessmentPage({ onPredictionComplete }) {
               onClick={() => handleStepJump(idx)}
             >
               <span className="stepper-index" style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}>
-                {isDone && <Check size={13} aria-hidden="true" />}
+                {isDone && <Check size={12} aria-hidden="true" />}
                 Step {idx + 1}
               </span>
               <span className="stepper-label">{step.title}</span>
@@ -168,30 +153,32 @@ export default function AssessmentPage({ onPredictionComplete }) {
         })}
       </div>
 
-      <div className="progress-track" aria-label={`Step ${stepIndex + 1} of ${ASSESSMENT_STEPS.length}`}>
+      <div className="progress-track">
         <div className="progress-fill" style={{ width: `${progressPercent}%` }} />
       </div>
 
-      {apiError && (
-        <StatusAlert variant="error" title="Could not complete request" message={apiError} />
-      )}
+      {apiError && <StatusAlert variant="error" message={apiError} />}
 
-      <form className="card card-elevated" onSubmit={handleSubmit} noValidate>
-        <div style={{ marginBottom: "1.35rem" }}>
-          <h2 style={{ fontSize: "1.3rem" }}>{currentStep.title}</h2>
-          <p style={{ color: "var(--text-secondary)", fontSize: "0.93rem", marginTop: "0.25rem" }}>
+      <form className="card card-elevated form-stack" onSubmit={handleSubmit} noValidate>
+        <div>
+          <h2 style={{ fontSize: "1.2rem" }}>{currentStep.title}</h2>
+          <p style={{ fontSize: "0.89rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
             {currentStep.description}
           </p>
         </div>
 
-        <div className="form-fields">
+        <div className="form-stack">
           {currentStep.fields.map((field) => {
             const value = values[field.name];
             const errorMsg = errors[field.name];
             const inputId = `field-${field.name}`;
 
             return (
-              <div className="field-group" key={field.name}>
+              <div
+                className="field-group"
+                key={field.name}
+                style={{ paddingBottom: "1.1rem", borderBottom: "1px solid var(--border)" }}
+              >
                 {field.type === "radio" ? (
                   <span className="field-label" id={inputId}>
                     {field.label}
@@ -215,7 +202,7 @@ export default function AssessmentPage({ onPredictionComplete }) {
                     value={value}
                     onChange={(e) => handleChange(field.name, e.target.value)}
                     className={`text-input${errorMsg ? " input-invalid" : ""}`}
-                    aria-invalid={Boolean(errorMsg)}
+                    style={{ maxWidth: "220px" }}
                   />
                 )}
 
@@ -225,12 +212,10 @@ export default function AssessmentPage({ onPredictionComplete }) {
                     value={value}
                     onChange={(e) => handleChange(field.name, e.target.value)}
                     className={`select-input${errorMsg ? " input-invalid" : ""}`}
-                    aria-invalid={Boolean(errorMsg)}
+                    style={{ maxWidth: "340px" }}
                   >
                     <option value="">
-                      {field.allowSkip
-                        ? field.skipLabel || "Leave blank"
-                        : "Select an option..."}
+                      {field.allowSkip ? field.skipLabel || "Leave blank" : "Select an option..."}
                     </option>
                     {field.options.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -276,58 +261,42 @@ export default function AssessmentPage({ onPredictionComplete }) {
                 )}
 
                 {field.helper && <span className="field-helper">{field.helper}</span>}
-                {errorMsg && (
-                  <span className="field-error" role="alert">
-                    {errorMsg}
-                  </span>
-                )}
+                {errorMsg && <span className="field-error" role="alert">{errorMsg}</span>}
               </div>
             );
           })}
         </div>
 
-        <div className="form-actions">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={handleReset}
-            disabled={submitting}
-          >
+        <div className="stage-nav">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={handleReset} disabled={submitting}>
             <RotateCcw size={15} aria-hidden="true" />
-            Clear Form
+            Reset
           </button>
-
-          <div className="form-actions-right">
+          <div style={{ display: "flex", gap: "0.6rem" }}>
             {stepIndex > 0 && (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={handleBack}
-                disabled={submitting}
-              >
+              <button type="button" className="btn btn-secondary" onClick={handleBack} disabled={submitting}>
                 <ArrowLeft size={16} aria-hidden="true" />
                 Back
               </button>
             )}
-
             {isLastStep ? (
               <button type="submit" className="btn btn-primary" disabled={submitting}>
                 {submitting ? (
                   <>
-                    <Loader2 size={17} className="spinner" aria-hidden="true" />
-                    Generating Estimate...
+                    <Loader2 size={16} className="spinner" aria-hidden="true" />
+                    Processing...
                   </>
                 ) : (
                   <>
-                    Get Informational Estimate
-                    <ArrowRight size={17} aria-hidden="true" />
+                    View Results
+                    <ArrowRight size={16} aria-hidden="true" />
                   </>
                 )}
               </button>
             ) : (
               <button type="submit" className="btn btn-primary">
                 Continue
-                <ArrowRight size={17} aria-hidden="true" />
+                <ArrowRight size={16} aria-hidden="true" />
               </button>
             )}
           </div>
