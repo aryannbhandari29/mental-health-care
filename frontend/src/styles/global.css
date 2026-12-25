@@ -1842,7 +1842,7 @@ textarea:focus-visible,
 }
 
 .record-meta {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.32rem;
   font-size: 0.81rem;
